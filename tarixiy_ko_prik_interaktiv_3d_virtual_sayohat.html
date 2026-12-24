@@ -1,0 +1,2886 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TARIXIY KO‘PRIK — Interaktiv 3D Virtual Sayohat</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: rgba(11, 22, 37, 0.86);
+      --bg-panel: rgba(15, 30, 49, 0.92);
+      --bg-card: rgba(24, 43, 66, 0.88);
+      --gold: #d9a74a;
+      --gold-light: #f0cb78;
+      --sand: #e8d5b5;
+      --terracotta: #b8623b;
+      --turquoise: #2fa49e;
+      --text-main: #f5ecdc;
+      --text-muted: #b7c2cf;
+      --border-gold: rgba(217, 167, 74, 0.35);
+      --shadow-deep: 0 12px 36px rgba(0, 0, 0, 0.55);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1826;
+      color: var(--text-main);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Loading Screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 40%, #1c3147 0%, #0b1624 72%);
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+      padding: 24px;
+      text-align: center;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loading-ornament {
+      width: 72px;
+      height: 72px;
+      margin-bottom: 18px;
+      animation: spinSlow 14s linear infinite;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .loading-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(24px, 4vw, 38px);
+      letter-spacing: 2px;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+    }
+    .loading-sub {
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 420px;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    .progress-bar-wrap {
+      width: min(320px, 80vw);
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(217, 167, 74, 0.25);
+    }
+    .progress-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--terracotta), var(--gold-light), var(--turquoise));
+      transition: width 0.25s ease;
+    }
+
+    /* HUD Common */
+    .hud-glass {
+      background: var(--bg-deep);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-gold);
+      box-shadow: var(--shadow-deep);
+    }
+
+    /* Top Header Bar */
+    #top-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #top-bar > * {
+      pointer-events: auto;
+    }
+    .brand-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 12px;
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      letter-spacing: 1px;
+      color: var(--gold-light);
+      line-height: 1.15;
+    }
+    .brand-text span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-gold);
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(10px);
+    }
+    .btn:hover {
+      background: rgba(33, 57, 86, 0.95);
+      border-color: var(--gold-light);
+      color: #fff;
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: linear-gradient(135deg, rgba(217, 167, 74, 0.3), rgba(47, 164, 158, 0.32));
+      border-color: var(--gold-light);
+      color: var(--gold-light);
+    }
+    .btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Camera Modes Bar */
+    #camera-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 14px;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #camera-bar::-webkit-scrollbar { display: none; }
+    .cam-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .cam-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .cam-btn.active {
+      background: linear-gradient(135deg, #c9923d, #9b5d2d);
+      color: #fff;
+      border-color: var(--gold-light);
+      box-shadow: 0 4px 12px rgba(217, 167, 74, 0.3);
+    }
+    .cam-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.28);
+      font-size: 10px;
+    }
+
+    /* Controls Legend */
+    #controls-hint {
+      position: fixed;
+      bottom: 72px;
+      left: 14px;
+      z-index: 18;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 340px;
+      pointer-events: none;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--gold-light);
+      font-weight: 700;
+      font-size: 10px;
+      margin-right: 3px;
+    }
+
+    /* Minimap Panel */
+    #minimap-panel {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 20;
+      padding: 10px;
+      border-radius: 14px;
+      width: 210px;
+    }
+    .minimap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-light);
+      letter-spacing: 0.4px;
+    }
+    .minimap-wrap {
+      position: relative;
+      width: 100%;
+      height: 132px;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1px solid rgba(217, 167, 74, 0.3);
+      background: #1a2d3d;
+      cursor: pointer;
+    }
+    #minimap-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .minimap-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 3px;
+    }
+
+    /* Structure Inspector Panel (Right/Left floating card) */
+    #part-panel {
+      position: fixed;
+      top: 74px;
+      left: 14px;
+      z-index: 25;
+      width: min(340px, calc(100vw - 28px));
+      border-radius: 14px;
+      padding: 16px;
+      transform: translateX(-120%);
+      opacity: 0;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #part-panel.open {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    .part-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: rgba(47, 164, 158, 0.22);
+      border: 1px solid rgba(47, 164, 158, 0.55);
+      color: #6ee0d9;
+      margin-bottom: 8px;
+    }
+    .panel-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .panel-close:hover {
+      background: rgba(217, 167, 74, 0.22);
+      color: var(--gold-light);
+    }
+    #part-panel h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 20px;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+      padding-right: 28px;
+    }
+    #part-panel p {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #e4eaf0;
+      margin-bottom: 10px;
+    }
+    .part-meta {
+      background: rgba(0, 0, 0, 0.22);
+      border-radius: 10px;
+      padding: 10px;
+      border-left: 3px solid var(--gold);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--sand);
+      margin-bottom: 12px;
+    }
+    .part-nav-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill-btn {
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(217, 167, 74, 0.3);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .pill-btn:hover, .pill-btn.active {
+      background: rgba(217, 167, 74, 0.22);
+      border-color: var(--gold-light);
+      color: var(--gold-light);
+    }
+
+    /* Nearby Prompt Toast */
+    #interact-prompt {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, 54px);
+      z-index: 22;
+      padding: 8px 14px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gold-light);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #interact-prompt.visible {
+      opacity: 1;
+    }
+
+    /* 3D Projected Hotspot Markers */
+    #hotspots-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .hotspot-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px 4px 5px;
+      border-radius: 99px;
+      background: rgba(12, 24, 40, 0.82);
+      border: 1.5px solid var(--gold-light);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: background 0.2s, transform 0.15s;
+      white-space: nowrap;
+    }
+    .hotspot-pin:hover, .hotspot-pin.selected {
+      background: linear-gradient(135deg, #c9923d, #2fa49e);
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+    .hotspot-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--gold);
+      color: #102030;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 0 rgba(240, 203, 120, 0.7);
+      animation: pulsePin 2.2s infinite;
+    }
+    @keyframes pulsePin {
+      0% { box-shadow: 0 0 0 0 rgba(240, 203, 120, 0.75); }
+      70% { box-shadow: 0 0 0 9px rgba(240, 203, 120, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(240, 203, 120, 0); }
+    }
+
+    /* Crosshair for First-Person Mode */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid rgba(240, 203, 120, 0.85);
+      background: rgba(255, 255, 255, 0.15);
+      z-index: 15;
+      pointer-events: none;
+      display: none;
+    }
+    #crosshair.visible { display: block; }
+
+    /* Modals (History & Main Menu) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(5, 11, 20, 0.74);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal-box {
+      position: relative;
+      width: min(820px, 100%);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid rgba(217, 167, 74, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, rgba(184, 98, 59, 0.18), rgba(47, 164, 158, 0.16));
+    }
+    .modal-header h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 20px;
+      color: var(--gold-light);
+    }
+    .modal-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      line-height: 1.65;
+    }
+
+    /* History Tabs */
+    .history-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .tab-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(217, 167, 74, 0.28);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { color: var(--text-main); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(217, 167, 74, 0.3), rgba(184, 98, 59, 0.3));
+      border-color: var(--gold-light);
+      color: var(--gold-light);
+    }
+    .history-content h3 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      color: var(--gold-light);
+      margin-bottom: 10px;
+    }
+    .history-content p {
+      font-size: 14px;
+      color: #e6ecf2;
+      margin-bottom: 12px;
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .history-card {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(217, 167, 74, 0.22);
+      border-radius: 12px;
+      padding: 13px;
+    }
+    .history-card h4 {
+      color: #72e0da;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    .history-card p {
+      font-size: 12.5px;
+      color: var(--sand);
+      margin-bottom: 0;
+    }
+
+    /* Menu Settings Grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .setting-card {
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(217, 167, 74, 0.22);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .setting-card h4 {
+      font-size: 13px;
+      color: var(--gold-light);
+      margin-bottom: 10px;
+    }
+    .seg-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .seg-btn {
+      flex: 1;
+      min-width: 60px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .seg-btn.active {
+      background: rgba(47, 164, 158, 0.35);
+      border-color: #6ee0d9;
+      color: #fff;
+    }
+    .structure-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Mobile Virtual Joystick */
+    #mobile-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 19;
+      display: none;
+    }
+    #mobile-controls.visible { display: block; }
+    #joystick-zone {
+      position: fixed;
+      left: 18px;
+      bottom: 80px;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(12, 24, 40, 0.55);
+      border: 2px solid rgba(217, 167, 74, 0.45);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, var(--gold-light), var(--terracotta));
+      border: 2px solid #fff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    #mobile-action-btns {
+      position: fixed;
+      right: 18px;
+      bottom: 195px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .touch-action-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-light);
+      background: rgba(12, 24, 40, 0.78);
+      color: var(--gold-light);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-deep);
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 900px) {
+      #controls-hint { display: none; }
+      #minimap-panel { width: 164px; bottom: 72px; right: 12px; padding: 8px; }
+      .minimap-wrap { height: 104px; }
+      .minimap-legend { display: none; }
+    }
+    @media (max-width: 640px) {
+      .brand-text span { display: none; }
+      .brand-text h1 { font-size: 13px; }
+      .btn span.hide-sm { display: none; }
+      #minimap-panel { top: 68px; bottom: auto; right: 10px; width: 138px; }
+      .minimap-wrap { height: 86px; }
+      #part-panel { top: auto; bottom: 72px; left: 10px; right: 10px; width: auto; max-height: 46vh; overflow-y: auto; }
+      .cam-btn { padding: 7px 9px; font-size: 11px; }
+      #camera-bar { bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <svg class="loading-ornament" viewBox="0 0 100 100" fill="none">
+      <polygon points="50,6 63,27 88,27 76,50 88,73 63,73 50,94 37,73 12,73 24,50 12,27 37,27" stroke="#f0cb78" stroke-width="2.5" fill="rgba(47,164,158,0.16)"/>
+      <circle cx="50" cy="50" r="18" stroke="#d9a74a" stroke-width="2" fill="rgba(184,98,59,0.22)"/>
+      <circle cx="50" cy="50" r="6" fill="#f0cb78"/>
+    </svg>
+    <div class="loading-title">TARIXIY KO‘PRIK</div>
+    <div class="loading-sub">O‘rta Osiyo me’morchiligi asosidagi interaktiv 3D simulyator yuklanmoqda...</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Hotspots -->
+  <div id="hotspots-layer"></div>
+
+  <!-- Crosshair (First-person mode) -->
+  <div id="crosshair"></div>
+
+  <!-- Interact Prompt -->
+  <div id="interact-prompt" class="hud-glass"></div>
+
+  <!-- Top Header Bar -->
+  <header id="top-bar">
+    <div class="brand-badge hud-glass">
+      <svg class="brand-icon" viewBox="0 0 40 40" fill="none">
+        <path d="M4 30V22C4 22 10 20 14 22C16 14 24 14 26 22C30 20 36 22 36 22V30" stroke="#f0cb78" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M6 30H34" stroke="#2fa49e" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M8 34C13 32 18 36 23 34C27 32 31 35 34 34" stroke="#5cc6c0" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="20" cy="11" r="3" fill="#d9a74a"/>
+      </svg>
+      <div class="brand-text">
+        <h1>TARIXIY KO‘PRIK</h1>
+        <span>O‘rta Osiyo 3D Virtual Muzeyi</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn active" id="btn-hotspots" title="Tuzilish nuqtalarini ko‘rsatish/yashirish">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span class="hide-sm">Tuzilish</span>
+      </button>
+      <button class="btn" id="btn-history" title="Tarixiy ma’lumotlar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="hide-sm">Tarix</span>
+      </button>
+      <button class="btn" id="btn-time" title="Kun vaqtini o‘zgartirish">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <span id="time-label" class="hide-sm">Kunduz</span>
+      </button>
+      <button class="btn" id="btn-sound" title="Ovozni yoqish/o‘chirish">
+        <svg id="sound-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button class="btn" id="btn-menu" title="Menyu (ESC)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span class="hide-sm">Menyu</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Camera Mode Switcher -->
+  <nav id="camera-bar" class="hud-glass" aria-label="Kamera rejimlari">
+    <button class="cam-btn active" data-cam="overview"><span class="cam-num">1</span>Yuqoridan</button>
+    <button class="cam-btn" data-cam="first"><span class="cam-num">2</span>Birinchi shaxs</button>
+    <button class="cam-btn" data-cam="third"><span class="cam-num">3</span>Uchinchi shaxs</button>
+    <button class="cam-btn" data-cam="river"><span class="cam-num">4</span>Daryo sathi</button>
+  </nav>
+
+  <!-- Desktop Controls Hint -->
+  <div id="controls-hint" class="hud-glass">
+    <span><span class="kbd">WASD</span>Yurish</span>
+    <span><span class="kbd">Sichqoncha</span>Aylantirish</span>
+    <span><span class="kbd">E</span>Ma’lumot</span>
+    <span><span class="kbd">ESC</span>Menyu</span>
+  </div>
+
+  <!-- Interactive Minimap -->
+  <aside id="minimap-panel" class="hud-glass">
+    <div class="minimap-header">
+      <span>INTERAKTIV XARITA</span>
+      <span style="color:#6ee0d9;font-size:10px;">Bosing</span>
+    </div>
+    <div class="minimap-wrap">
+      <canvas id="minimap-canvas" width="380" height="240"></canvas>
+    </div>
+    <div class="minimap-legend">
+      <span><i class="legend-dot" style="background:#38a3b8;"></i>Daryo</span>
+      <span><i class="legend-dot" style="background:#f0cb78;"></i>Ko‘prik</span>
+      <span><i class="legend-dot" style="background:#e87a48;"></i>Karvon</span>
+      <span><i class="legend-dot" style="background:#6ee0d9;"></i>Kamera</span>
+    </div>
+  </aside>
+
+  <!-- Structural Part Inspector Panel -->
+  <aside id="part-panel" class="hud-glass" aria-live="polite">
+    <button class="panel-close" id="close-part-panel" aria-label="Yopish">&times;</button>
+    <div class="part-badge" id="part-category">Me’moriy qism</div>
+    <h2 id="part-title">Ravoq</h2>
+    <p id="part-desc"></p>
+    <div class="part-meta" id="part-meta"></div>
+    <div class="part-nav-pills" id="part-pills"></div>
+  </aside>
+
+  <!-- Mobile Virtual Joystick & Controls -->
+  <div id="mobile-controls">
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="mobile-action-btns">
+      <button class="touch-action-btn" id="touch-inspect" title="Ma’lumot olish">E</button>
+    </div>
+  </div>
+
+  <!-- Historical Information Modal -->
+  <div id="history-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Tarixiy Ma’lumotlar — O‘rta Osiyo Ko‘priklari</h2>
+        <button class="panel-close" id="close-history" style="position:static;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="history-tabs" id="history-tabs"></div>
+        <div class="history-content" id="history-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Menu / Settings Modal (ESC) -->
+  <div id="menu-modal" class="modal-backdrop">
+    <div class="modal-box" style="max-width:640px;">
+      <div class="modal-header">
+        <h2>Boshqaruv va Sozlamalar Menyusi</h2>
+        <button class="panel-close" id="close-menu" style="position:static;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-grid">
+          <div class="setting-card">
+            <h4>Grafika sifati</h4>
+            <div class="seg-group" id="quality-group">
+              <button class="seg-btn active" data-quality="high">Yuqori</button>
+              <button class="seg-btn" data-quality="medium">O‘rta</button>
+              <button class="seg-btn" data-quality="low">Past</button>
+            </div>
+          </div>
+          <div class="setting-card">
+            <h4>Karvon harakati tezligi</h4>
+            <div class="seg-group" id="speed-group">
+              <button class="seg-btn" data-speed="0">To‘xtatish</button>
+              <button class="seg-btn active" data-speed="1">1× Tabiiy</button>
+              <button class="seg-btn" data-speed="2.2">2× Tez</button>
+            </div>
+          </div>
+          <div class="setting-card">
+            <h4>Kun vaqti va yorug‘lik</h4>
+            <div class="seg-group" id="time-group">
+              <button class="seg-btn" data-time="morning">Tong</button>
+              <button class="seg-btn active" data-time="noon">Kunduz</button>
+              <button class="seg-btn" data-time="sunset">Shom</button>
+            </div>
+          </div>
+          <div class="setting-card">
+            <h4>Mobil / Sensorli boshqaruv</h4>
+            <div class="seg-group" id="mobile-group">
+              <button class="seg-btn active" data-mobile="auto">Avto</button>
+              <button class="seg-btn" data-mobile="on">Ko‘rsatish</button>
+              <button class="seg-btn" data-mobile="off">Yashirish</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-card" style="margin-top:14px;">
+          <h4>Ko‘prik tuzilishini tezkor o‘rganish</h4>
+          <div class="structure-list" id="menu-structure-links"></div>
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;">
+          <button class="btn" id="btn-reset-cam">Kamerani tiklash</button>
+          <button class="btn active" id="btn-resume">Sayohatga qaytish</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== DATA: STRUCTURE PARTS ====================
+  const STRUCTURE_PARTS = [
+    {
+      id: 'ravoq',
+      num: 1,
+      name: 'Ravoq',
+      category: 'Yuk ko‘taruvchi asos',
+      desc: 'Nayzasimon (uchli) ravoqlar O‘rta Osiyo me’morchiligining eng muhim kashfiyotlaridan biridir. Ular ko‘prik ustidagi karvonlar, yuk otlari va piyodalarning og‘irligini yon tomonga — katta tayanch ustunlarga teng taqsimlaydi.',
+      meta: 'Muhandislik siri: O‘rta qismdagi keng ravoq daryo suvi toshganda katta oqim va daraxt g‘o‘lalarini erkin o‘tkazib yuborish uchun balandroq qurilgan.',
+      focusPos: { x: 0, y: 6.2, z: 0 },
+      camOffset: { x: 0, y: 5.5, z: 18 },
+      pinPos: new THREE.Vector3(0, 6.2, 4.9)
+    },
+    {
+      id: 'ustun',
+      num: 2,
+      name: 'Tayanch ustun',
+      category: 'Gidrotexnik poydevor',
+      desc: 'Daryo tubiga mahkam o‘rnatilgan pishiq g‘isht va tosh ustunlar ko‘prikning butun vaznini ushlab turadi. Ularning oqimga qaragan tomoni uchburchak (nayzasimon) qilib yasalgan — bu qism "suv kesgich" deb ataladi.',
+      meta: 'Himoya vazifasi: Uchburchak burun suvning zarbasini ikki tomonga ajratib yuboradi va daryo toshqini paytida poydevorning yuvilib ketishini kamaytiradi.',
+      focusPos: { x: -11.5, y: 3.0, z: 0 },
+      camOffset: { x: -17, y: 5.2, z: 15.5 },
+      pinPos: new THREE.Vector3(-11.5, 3.3, 6.2)
+    },
+    {
+      id: 'yolak',
+      num: 3,
+      name: 'Ko‘prik yo‘lagi',
+      category: 'Harakat qismi',
+      desc: 'Piyodalar, yuk ortilgan tuyalar va otliq savdogarlar bir-biriga xalaqit bermay o‘tishi uchun yo‘lak keng (taxminan 8–9 metr) qilib qurilgan. Ikki chetidagi g‘isht to‘siqlar (parapet) xavfsizlikni ta’minlaydi.',
+      meta: 'Balandlik shakli: Yo‘lakning markaziy qismi biroz qavariq (ko‘tarilgan) bo‘lib, bu yomg‘ir suvining tez oqib ketishiga ham yordam bergan.',
+      focusPos: { x: 3.5, y: 9.6, z: 0 },
+      camOffset: { x: -11, y: 12.6, z: 3.5 },
+      pinPos: new THREE.Vector3(4.5, 10.2, 0.2)
+    },
+    {
+      id: 'qoplama',
+      num: 4,
+      name: 'Tosh qoplama',
+      category: 'Ustki qatlam',
+      desc: 'Ko‘prikning ustki yo‘li qattiq tabiiy toshlar va pishiq g‘ishtlar bilan zich yotqizilgan. G‘adir-budur yuzasi yog‘ingarchilik yoki qirov paytida tuya va otlarning tuyoqlari sirpanib ketmasligi uchun xizmat qilgan.',
+      meta: 'Bardoshlilik: Tosh qoplama g‘ildirakli aravalar va minglab karvon tuyalarining muntazam qatnoviga yillar davomida dosh bera olgan.',
+      focusPos: { x: -18, y: 8.4, z: 0 },
+      camOffset: { x: -24, y: 11.4, z: 4.5 },
+      pinPos: new THREE.Vector3(-16.5, 9.2, -1.6)
+    },
+    {
+      id: 'material',
+      num: 5,
+      name: 'Qurilish materiali',
+      category: 'G‘isht va qorishma',
+      desc: 'O‘rta Osiyo tarixiy ko‘priklarida asosiy qurilish materiali sifatida yuqori haroratda pishirilgan kvadrat g‘ishtlar (pishiq g‘isht) va daryo toshlari ishlatilgan. Ular suvga chidamli ohak-ganch qorishmasi bilan biriktirilgan.',
+      meta: 'Tarixiy fakt: Qadimiy ustalar qorishmaga qum, ohak va kul kabi qo‘shimchalar aralashtirib, namlikka o‘ta chidamli mustahkam bog‘lovchi hosil qilishgan.',
+      focusPos: { x: 11.5, y: 6.5, z: 4.6 },
+      camOffset: { x: 15, y: 8.5, z: 16.5 },
+      pinPos: new THREE.Vector3(11.5, 6.2, 4.9)
+    },
+    {
+      id: 'mustahkamlash',
+      num: 6,
+      name: 'Mustahkamlovchi qismlar',
+      category: 'Burchak tayanch va bezak',
+      desc: 'Ko‘prikning yon devorlari, chuqur taxmonlari (dekorativ ravoqchalar) va ikki boshidagi qubbali burchak minoralar (guldasta) inshootning zilzilaga hamda suv bosimiga chidamliligini oshirgan.',
+      meta: 'Me’moriy uyg‘unlik: Moviy koshin hoshiyalar va ravoqli taxmonlar ham ko‘prikning vaznini yengillashtirgan, ham unga salobatli ko‘rinish bergan.',
+      focusPos: { x: 26, y: 8.5, z: 4.5 },
+      camOffset: { x: 35, y: 12.2, z: 14.5 },
+      pinPos: new THREE.Vector3(24.5, 11.2, 4.7)
+    }
+  ];
+
+  // ==================== DATA: HISTORICAL INFO ====================
+  const HISTORY_SECTIONS = [
+    {
+      id: 'why',
+      tab: 'Nima uchun qurilgan?',
+      title: 'Qadimda ko‘priklar nima uchun qurilgan?',
+      body: `<p>O‘rta Osiyoda ko‘priklar shaharlar, qishloqlar va ekinzorlarni bir-biriga bog‘laydigan eng muhim muhandislik inshootlari bo‘lgan. Zarafshon, Qashqadaryo va Sangzar kabi daryolar bahorda toshib, oddiy kechuvlardan o‘tishni imkonsiz qilib qo‘yardi.</p>
+      <p>Ko‘priklar yil davomida xavfsiz qatnovni ta’minlash, elchilar va savdogarlar karvonlarini to‘xtatmasdan o‘tkazish hamda ayrim hollarda daryo suvini kanallarga taqsimlash (suvayirg‘ich vazifasini bajarish) uchun qurilgan.</p>
+      <div class="history-grid">
+        <div class="history-card"><h4>Uzluksiz aloqa</h4><p>Bahorgi suv toshqini va qishki sovuqda ham savdo hamda pochta yo‘llari to‘xtab qolmagan.</p></div>
+        <div class="history-card"><h4>Suvayirg‘ich vazifasi</h4><p>Ayrim tarixiy ko‘priklar bir vaqtning o‘zida to‘g‘on va suv taqsimlagich sifatida xizmat qilgan.</p></div>
+      </div>`
+    },
+    {
+      id: 'materials',
+      tab: 'Materiallar',
+      title: 'Ko‘priklar qanday materiallardan qurilgan?',
+      body: `<p>Mustahkam va ko‘p asrlar davomida xizmat qiladigan ko‘prik qurish uchun qadimiy me’morlar <strong>pishiq g‘isht</strong>, <strong>tabiiy tog‘ toshlari</strong> va suvga chidamli maxsus qorishmalardan foydalanishgan.</p>
+      <div class="history-grid">
+        <div class="history-card"><h4>Pishiq g‘isht</h4><p>Xumdonlarda yuqori haroratda pishirilgan kvadrat g‘ishtlar suvga va yuklamaga nihoyatda chidamli bo‘lgan.</p></div>
+        <div class="history-card"><h4>Tabiiy tosh</h4><p>Poydevorning pastki qismi va yo‘l ustidagi qoplama uchun og‘ir, yemirilmaydigan toshlar terilgan.</p></div>
+        <div class="history-card"><h4>Maxsus qorishma</h4><p>Ohak, ganch, qum va tabiiy qo‘shimchalardan tayyorlangan qorishma vaqt o‘tishi bilan toshdek qotib ketgan.</p></div>
+      </div>`
+    },
+    {
+      id: 'arches',
+      tab: 'Ravoqli tuzilish',
+      title: 'Ravoqli ko‘priklarning tuzilishi',
+      body: `<p>Ravoqli (arkali) tuzilish — qadimgi sharq me’morchiligining durdonasi. Ko‘prik tepadan tushayotgan og‘irlikni ravoq egri chizig‘i bo‘ylab yon tomonga uzatadi va mustahkam tayanch ustunlarga o‘tkazadi.</p>
+      <p>Ko‘pincha o‘rta ravoq kengroq va balandroq, qirg‘oqqa yaqin ravoqlar esa kichikroq qilib qurilgan. Bu esa ko‘prikka go‘zal mutanosiblik berish bilan birga daryoning asosiy oqimi to‘silib qolmasligini ta’minlagan.</p>
+      <div class="history-grid">
+        <div class="history-card"><h4>Suv kesgich burunlar</h4><p>Tayanch ustunlarning uchburchak shakli daryo oqimini yorib o‘tib, devorga tushadigan zarbani kamaytirgan.</p></div>
+        <div class="history-card"><h4>Taxmon va bezaklar</h4><p>Yon devorlardagi bo‘sh ravoqchalar konstruksiya og‘irligini kamaytirgan va ko‘prikka bezak bag‘ishlagan.</p></div>
+      </div>`
+    },
+    {
+      id: 'caravans',
+      tab: 'Savdo karvonlari',
+      title: 'Savdo karvonlari uchun ko‘priklarning ahamiyati',
+      body: `<p>Buyuk Ipak yo‘li bo‘ylab harakatlangan tuyalar karvoni qimmatbaho ipak, ziravorlar, sopol idishlar, qog‘oz va metall buyumlar olib yurgan. Daryodan qayiq yoki sol orqali yuk o‘tkazish xavfli va juda ko‘p vaqt talab qilgan.</p>
+      <p>Keng va mustahkam ko‘priklar esa o‘nlab yuk ortilgan tuya va otlarning quruq, xavfsiz holda bir qirg‘oqdan ikkinchisiga tez o‘tishini ta’minlagan. Ko‘prik boshlarida ko‘pincha <strong>karvonsaroylar</strong>, savdo rastalari va dam olish joylari qad rostlagan.</p>`
+    },
+    {
+      id: 'cities',
+      tab: 'Shaharlar rivoji',
+      title: 'Ko‘priklarning shaharlar rivojidagi o‘rni',
+      body: `<p>Ko‘prik qurilgan joy ko‘pincha savdo va hunarmandchilik markaziga aylangan. Daryoning ikki sohilidagi mahallalar, bozorlar va ekin maydonlari yagona shahar tizimiga birlashgan.</p>
+      <p>Tarixiy manbalarda hukmdorlar tomonidan yo‘llar, sardobalar, karvonsaroylar va ko‘priklar qurdirish davlat obodonchiligi hamda savdo xavfsizligining asosiy ko‘rsatkichi sifatida ulug‘langan.</p>`
+    },
+    {
+      id: 'central_asia',
+      tab: 'O‘rta Osiyo misollari',
+      title: 'O‘rta Osiyodagi mashhur tarixiy ko‘priklar',
+      body: `<p>Mintaqamizdagi eng mashhur qadimiy ko‘priklar va suvayirg‘ich inshootlar XVI asrda keng ko‘lamda barpo etilgan:</p>
+      <div class="history-grid">
+        <div class="history-card"><h4>Shayboniyxon suvayirg‘ich ko‘prigi</h4><p>Samarqand yaqinida, Zarafshon daryosining Oqdaryo va Qoradaryoga ayrilish joyida barpo etilgan tarixiy ravoqli inshoot.</p></div>
+        <div class="history-card"><h4>Karmana ko‘prigi (Puli Karmana)</h4><p>1583-yilda Abdullaxon II davrida Zarafshon daryosi ustida qurilgan mashhur ko‘prik-suvayirg‘ich.</p></div>
+        <div class="history-card"><h4>Mehtar Qosim va Jondor</h4><p>Zarafshon vohasida (Abdullaxon II davri) qurilgan yirik ko‘prik va suvayirg‘ichlar — Chahorminor ham shu tizimga kiradi.</p></div>
+      </div>`
+    }
+  ];
+
+  // ==================== MINIMAP LANDMARKS ====================
+  const MAP_LANDMARKS = [
+    { id: 'west_end', name: 'G‘arbiy kirish', x: -34, z: 0, color: '#f0cb78', cam: { pos: [-46, 15, 16], target: [-22, 7.5, 0] } },
+    { id: 'caravanserai', name: 'Karvonsaroy', x: -50, z: -20, color: '#e87a48', cam: { pos: [-66, 18, 2], target: [-48, 3.5, -20] } },
+    { id: 'rest_area', name: 'Dam olish hududi', x: -46, z: 18, color: '#78b865', cam: { pos: [-56, 10, 32], target: [-44, 2.5, 16] } },
+    { id: 'bridge_center', name: 'Ko‘prik markazi', x: 0, z: 0, color: '#f0cb78', cam: { pos: [0, 14, 28], target: [0, 7, 0] } },
+    { id: 'east_end', name: 'Sharqiy kirish', x: 34, z: 0, color: '#f0cb78', cam: { pos: [46, 15, 16], target: [22, 7.5, 0] } },
+    { id: 'old_city', name: 'Qadimiy shahar', x: 58, z: -14, color: '#2fa49e', cam: { pos: [40, 22, 26], target: [62, 6, -16] } }
+  ];
+
+  // ==================== BRIDGE MATH HELPERS ====================
+  function getBridgeDeckY(x) {
+    // Smooth historical camber across [-30, 30]
+    const half = 32;
+    const t = Math.max(-1, Math.min(1, x / half));
+    // Deck peaks at 9.2 in center, drops to 6.8 at abutments
+    const base = 6.8 + (1 - t * t) * 2.4;
+    if (Math.abs(x) <= half) return base;
+    // Gentle ramp down to bank ground height (2.2) from 32 to 44
+    const bankDist = Math.min(1, (Math.abs(x) - half) / 14);
+    const smooth = bankDist * bankDist * (3 - 2 * bankDist);
+    return 6.8 * (1 - smooth) + 2.2 * smooth;
+  }
+
+  function getTerrainY(x, z) {
+    const absX = Math.abs(x);
+    if (absX < 25.5) return -1.8; // riverbed
+    if (absX < 34) {
+      const t = (absX - 25.5) / 8.5;
+      const smooth = t * t * (3 - 2 * t);
+      return -1.8 * (1 - smooth) + 2.2 * smooth;
+    }
+    // Gentle rolling hills beyond banks
+    const edgeDist = Math.max(0, absX - 48);
+    const noise = Math.sin(x * 0.065) * Math.cos(z * 0.055) * 0.75 + Math.sin(z * 0.03) * 0.5;
+    return 2.2 + Math.min(2.4, edgeDist * 0.04) * 0.3 + noise * 0.35;
+  }
+
+  // ==================== PROCEDURAL TEXTURES ====================
+  function createBrickTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    // Mortar base
+    ctx.fillStyle = '#c8b28e';
+    ctx.fillRect(0, 0, 512, 512);
+    const rows = 16;
+    const cols = 8;
+    const rh = 512 / rows;
+    const cw = 512 / cols;
+    const palette = ['#b58958', '#a87b4c', '#c19664', '#9e6f45', '#b98352', '#c8a06e'];
+    for (let r = 0; r < rows; r++) {
+      const offset = (r % 2) * (cw / 2);
+      for (let col = -1; col <= cols; col++) {
+        const bx = col * cw + offset + 2;
+        const by = r * rh + 2;
+        ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+        ctx.fillRect(bx, by, cw - 4, rh - 4);
+        // Subtle grain
+        ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.09})`;
+        ctx.fillRect(bx, by, cw - 4, rh - 4);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1.5);
+    return tex;
+  }
+
+  function createCobbleTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#73604a';
+    ctx.fillRect(0, 0, 512, 512);
+    const stones = ['#9e8869', '#8b755a', '#ab9575', '#7e6a52', '#b39e7f'];
+    for (let y = 0; y < 512; y += 32) {
+      const off = ((y / 32) % 2) * 18;
+      for (let x = -18; x < 512; x += 36) {
+        const sx = x + off + (Math.random() - 0.5) * 4;
+        const sy = y + (Math.random() - 0.5) * 4;
+        ctx.fillStyle = stones[Math.floor(Math.random() * stones.length)];
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(sx + 2, sy + 2, 31, 27, 6) : ctx.rect(sx + 2, sy + 2, 31, 27);
+        ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(14, 2.6);
+    return tex;
+  }
+
+  function createTileBandTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#183b56';
+    ctx.fillRect(0, 0, 512, 128);
+    // Gold top/bottom borders
+    ctx.fillStyle = '#d9a74a';
+    ctx.fillRect(0, 0, 512, 12);
+    ctx.fillRect(0, 116, 512, 12);
+    // Geometric diamond girih pattern
+    for (let x = 0; x < 512; x += 64) {
+      ctx.strokeStyle = '#38c0b8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x + 32, 20);
+      ctx.lineTo(x + 56, 64);
+      ctx.lineTo(x + 32, 108);
+      ctx.lineTo(x + 8, 64);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f0cb78';
+      ctx.beginPath();
+      ctx.moveTo(x + 32, 46);
+      ctx.lineTo(x + 44, 64);
+      ctx.lineTo(x + 32, 82);
+      ctx.lineTo(x + 20, 64);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(10, 1);
+    return tex;
+  }
+
+  function createSandGrassTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c5a573';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4500; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const r = 1 + Math.random() * 3.5;
+      ctx.fillStyle = Math.random() > 0.45 ? 'rgba(130, 105, 62, 0.22)' : 'rgba(225, 200, 152, 0.24)';
+      ctx.fillRect(x, y, r, r);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(10, 10);
+    return tex;
+  }
+
+  function createStoneTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#9e927f';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1200; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const w = 2 + Math.random() * 10;
+      const h = 2 + Math.random() * 6;
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,248,230,0.08)' : 'rgba(40,35,28,0.12)';
+      ctx.fillRect(x, y, w, h);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+
+  // ==================== SCENE INITIALIZATION ====================
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xd7e4ea);
+  scene.fog = new THREE.FogExp2(0xd9ccb2, 0.0046);
+
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 420);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  container.appendChild(renderer.domElement);
+
+  const updateProgress = (pct) => {
+    const el = document.getElementById('progress-fill');
+    if (el) el.style.width = `${pct}%`;
+  };
+  updateProgress(15);
+
+  // Lights
+  const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x4f6170, 0.78);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff2cf, 1.55);
+  sunLight.position.set(55, 68, 42);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 210;
+  const sc = 78;
+  sunLight.shadow.camera.left = -sc;
+  sunLight.shadow.camera.right = sc;
+  sunLight.shadow.camera.top = sc;
+  sunLight.shadow.camera.bottom = -sc;
+  sunLight.shadow.bias = -0.0006;
+  scene.add(sunLight);
+
+  const rimLight = new THREE.DirectionalLight(0x7cb8d8, 0.42);
+  rimLight.position.set(-60, 28, -45);
+  scene.add(rimLight);
+
+  // Sky Dome Shader
+  const skyUniforms = {
+    topColor: { value: new THREE.Color(0x3b7fb3) },
+    bottomColor: { value: new THREE.Color(0xead6b6) },
+    sunColor: { value: new THREE.Color(0xfff4c2) },
+    sunDir: { value: sunLight.position.clone().normalize() }
+  };
+  const skyGeo = new THREE.SphereGeometry(280, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      uniform vec3 sunColor;
+      uniform vec3 sunDir;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vWorldPos);
+        float h = clamp(dir.y * 1.15 + 0.08, 0.0, 1.0);
+        vec3 col = mix(bottomColor, topColor, pow(h, 0.72));
+        float sunAmt = max(dot(dir, normalize(sunDir)), 0.0);
+        col += sunColor * pow(sunAmt, 16.0) * 0.38;
+        col += sunColor * pow(sunAmt, 140.0) * 0.9;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Shared Materials
+  const brickTex = createBrickTexture();
+  const cobbleTex = createCobbleTexture();
+  const tileTex = createTileBandTexture();
+  const groundTex = createSandGrassTexture();
+  const stoneTex = createStoneTexture();
+
+  const matBrick = new THREE.MeshStandardMaterial({
+    map: brickTex, roughness: 0.86, metalness: 0.03
+  });
+  const matDarkBrick = new THREE.MeshStandardMaterial({
+    map: brickTex, color: 0xa6835c, roughness: 0.9, metalness: 0.04
+  });
+  const matStone = new THREE.MeshStandardMaterial({
+    map: stoneTex, color: 0xbcb09a, roughness: 0.82, metalness: 0.05
+  });
+  const matCobble = new THREE.MeshStandardMaterial({
+    map: cobbleTex, roughness: 0.88, metalness: 0.02
+  });
+  const matTile = new THREE.MeshStandardMaterial({
+    map: tileTex, roughness: 0.32, metalness: 0.28
+  });
+  const matTurquoise = new THREE.MeshStandardMaterial({
+    color: 0x269297, roughness: 0.28, metalness: 0.25
+  });
+  const matWood = new THREE.MeshStandardMaterial({
+    color: 0x5c3e26, roughness: 0.88
+  });
+
+  // Track interactive meshes per structure part ID for raycasting & highlighting
+  const clickableMeshes = [];
+  const partMaterialsMap = {};
+  STRUCTURE_PARTS.forEach(p => partMaterialsMap[p.id] = []);
+
+  function registerPartMesh(mesh, partId) {
+    mesh.userData.partId = partId;
+    clickableMeshes.push(mesh);
+    // Give each registered group a cloneable highlight ability via emissive tinting
+    if (mesh.material && !Array.isArray(mesh.material)) {
+      if (!mesh.userData._origMat) {
+        mesh.userData._origMat = mesh.material;
+        mesh.material = mesh.material.clone();
+      }
+      partMaterialsMap[partId].push(mesh.material);
+    }
+  }
+
+  updateProgress(32);
+
+  // ==================== BUILD TERRAIN & RIVER ====================
+  const terrainGeo = new THREE.PlaneGeometry(240, 220, 96, 88);
+  terrainGeo.rotateX(-Math.PI / 2);
+  const posAttr = terrainGeo.attributes.position;
+  const tColors = [];
+  const cSand = new THREE.Color(0xcab082);
+  const cGrass = new THREE.Color(0x6d8450);
+  const cWetBank = new THREE.Color(0x8c7758);
+  const cBed = new THREE.Color(0x526366);
+  const tmpColor = new THREE.Color();
+
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i);
+    const z = posAttr.getZ(i);
+    const y = getTerrainY(x, z);
+    posAttr.setY(i, y);
+
+    const absX = Math.abs(x);
+    if (absX < 25) {
+      tmpColor.copy(cBed);
+    } else if (absX < 30.5) {
+      tmpColor.copy(cWetBank);
+    } else if (absX < 41 && Math.abs(z) > 6.5) {
+      tmpColor.copy(cGrass).lerp(cSand, Math.sin(x * 0.25 + z * 0.15) * 0.35 + 0.35);
+    } else if (Math.abs(z) < 6.8 && absX > 30 && absX < 95) {
+      // Dirt caravan road running across banks
+      tmpColor.setHex(0xb49466);
+    } else {
+      tmpColor.copy(cSand).lerp(cGrass, Math.max(0, Math.min(0.45, Math.cos(z * 0.08) * 0.3 + 0.15)));
+    }
+    tColors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+  }
+  terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(tColors, 3));
+  terrainGeo.computeVertexNormals();
+
+  const terrainMat = new THREE.MeshStandardMaterial({
+    map: groundTex, vertexColors: true, roughness: 0.94, metalness: 0.0
+  });
+  const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+  terrain.receiveShadow = true;
+  scene.add(terrain);
+
+  // Custom Animated River Water Shader
+  const waterUniforms = {
+    uTime: { value: 0 },
+    uSunDir: { value: sunLight.position.clone().normalize() },
+    uSunColor: { value: new THREE.Color(0xfff1cc) },
+    uDeepColor: { value: new THREE.Color(0x16536b) },
+    uShallowColor: { value: new THREE.Color(0x3a9296) },
+    uSkyColor: { value: new THREE.Color(0x9bc7da) }
+  };
+  const waterGeo = new THREE.PlaneGeometry(58, 220, 72, 128);
+  waterGeo.rotateX(-Math.PI / 2);
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
+    transparent: true,
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float flow = uTime * 2.1;
+        float w1 = sin(p.x * 0.42 + p.z * 0.18 + flow) * 0.14;
+        float w2 = cos(p.x * 0.7 - p.z * 0.35 + flow * 1.35) * 0.09;
+        float w3 = sin((p.x + p.z) * 1.1 + flow * 1.9) * 0.04;
+        p.y += w1 + w2 + w3;
+        vWave = w1 + w2;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      uniform vec3 uSkyColor;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      varying float vWave;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+
+      void main() {
+        float absX = abs(vWorldPos.x);
+        float bankFactor = smoothstep(14.0, 27.5, absX);
+        vec3 baseCol = mix(uDeepColor, uShallowColor, bankFactor);
+
+        // Moving ripples / streaks
+        float flow = uTime * 1.9;
+        float ripple = sin(vWorldPos.x * 1.35 + sin(vWorldPos.z * 0.4 + flow) * 1.4) * 0.5 + 0.5;
+        float ripple2 = cos(vWorldPos.z * 0.9 + flow * 1.2 + vWorldPos.x * 0.5) * 0.5 + 0.5;
+        float combined = ripple * 0.55 + ripple2 * 0.45;
+
+        // Sky reflection / Fresnel
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        vec3 norm = normalize(vec3(
+          cos(vWorldPos.x * 0.6 + flow) * 0.14,
+          1.0,
+          sin(vWorldPos.z * 0.5 + flow * 1.1) * 0.14
+        ));
+        float fresnel = pow(1.0 - max(dot(viewDir, norm), 0.0), 3.0);
+        vec3 col = mix(baseCol, uSkyColor, fresnel * 0.52);
+
+        // Sun specular shimmer
+        vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
+        float spec = pow(max(dot(norm, halfVec), 0.0), 48.0);
+        col += uSunColor * spec * (0.65 + combined * 0.55);
+
+        // Subtle bridge shadow cast on water
+        float underBridge = 1.0 - smoothstep(4.2, 7.6, abs(vWorldPos.z));
+        float bridgeSpan = 1.0 - smoothstep(26.0, 31.0, absX);
+        float shadowFactor = underBridge * bridgeSpan;
+        col *= (1.0 - shadowFactor * 0.42);
+
+        // Foam around bank edges and pier cutwaters
+        float edgeFoam = smoothstep(23.2, 26.8, absX) * (0.4 + 0.6 * ripple);
+        float pierFoam = 0.0;
+        float piers[4];
+        piers[0] = -18.5; piers[1] = -11.5; piers[2] = 11.5; piers[3] = 18.5;
+        for (int i = 0; i < 4; i++) {
+          float dx = vWorldPos.x - piers[i];
+          float dz = vWorldPos.z;
+          float d = length(vec2(dx * 1.1, dz * 0.48));
+          float ring = smoothstep(3.9, 2.2, d) * (0.35 + 0.65 * sin(d * 4.0 - flow * 3.0));
+          pierFoam = max(pierFoam, ring * 0.45);
+        }
+        float centerPierDist = length(vec2((absX - 6.0) * 1.1, vWorldPos.z * 0.45));
+        float cRing = smoothstep(3.2, 1.8, centerPierDist) * 0.35;
+
+        col = mix(col, vec3(0.92, 0.96, 0.97), clamp(edgeFoam * 0.55 + pierFoam + cRing * ripple2, 0.0, 0.72));
+        float alpha = mix(0.88, 0.68, bankFactor);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+  const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+  waterMesh.position.y = 0.25;
+  scene.add(waterMesh);
+
+  updateProgress(48);
+
+  // ==================== BUILD HISTORICAL 3D BRIDGE ====================
+  const bridgeGroup = new THREE.Group();
+  const bridgeWidth = 9.6;
+  const halfW = bridgeWidth / 2;
+
+  // Build 5-arch bridge wall via ExtrudeGeometry (authentic Central Asian pointed arches)
+  const archSpecs = [
+    { cx: -22.5, rx: 3.1, springY: 2.3, crownY: 5.7 },
+    { cx: -14.8, rx: 3.4, springY: 2.4, crownY: 6.4 },
+    { cx: 0.0,   rx: 6.0, springY: 2.6, crownY: 7.9 }, // Grand central arch
+    { cx: 14.8,  rx: 3.4, springY: 2.4, crownY: 6.4 },
+    { cx: 22.5,  rx: 3.1, springY: 2.3, crownY: 5.7 }
+  ];
+
+  const bridgeShape = new THREE.Shape();
+  // Start left bottom abutment
+  bridgeShape.moveTo(-34, -2.5);
+  // Trace underside including pointed arches
+  archSpecs.forEach(a => {
+    bridgeShape.lineTo(a.cx - a.rx, -2.5);
+    bridgeShape.lineTo(a.cx - a.rx, a.springY);
+    // Left half of pointed arch
+    bridgeShape.quadraticCurveTo(a.cx - a.rx * 0.9, a.crownY - 0.55, a.cx, a.crownY);
+    // Right half of pointed arch
+    bridgeShape.quadraticCurveTo(a.cx + a.rx * 0.9, a.crownY - 0.55, a.cx + a.rx, a.springY);
+    bridgeShape.lineTo(a.cx + a.rx, -2.5);
+  });
+  bridgeShape.lineTo(34, -2.5);
+  // Right embankment edge up to deck height
+  bridgeShape.lineTo(34, getBridgeDeckY(34));
+  // Trace upper cambered curve right-to-left
+  for (let x = 32; x >= -32; x -= 2) {
+    bridgeShape.lineTo(x, getBridgeDeckY(x));
+  }
+  bridgeShape.lineTo(-34, getBridgeDeckY(-34));
+  bridgeShape.closePath();
+
+  const extrudeSettings = {
+    depth: bridgeWidth,
+    bevelEnabled: true,
+    bevelThickness: 0.14,
+    bevelSize: 0.08,
+    bevelSegments: 2,
+    curveSegments: 22
+  };
+  const bodyGeo = new THREE.ExtrudeGeometry(bridgeShape, extrudeSettings);
+  bodyGeo.translate(0, 0, -halfW);
+  const bodyMesh = new THREE.Mesh(bodyGeo, matBrick);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  registerPartMesh(bodyMesh, 'material');
+  bridgeGroup.add(bodyMesh);
+
+  // Decorative pointed arch trim rings (archivolt / ravoq hoshiyalari)
+  archSpecs.forEach((a, idx) => {
+    const isMain = idx === 2;
+    const thickness = isMain ? 0.48 : 0.34;
+    const ringShape = new THREE.Shape();
+    ringShape.moveTo(a.cx - a.rx - thickness, a.springY);
+    ringShape.quadraticCurveTo(a.cx - a.rx * 0.92 - thickness, a.crownY - 0.25, a.cx, a.crownY + thickness);
+    ringShape.quadraticCurveTo(a.cx + a.rx * 0.92 + thickness, a.crownY - 0.25, a.cx + a.rx + thickness, a.springY);
+    ringShape.lineTo(a.cx + a.rx, a.springY);
+    ringShape.quadraticCurveTo(a.cx + a.rx * 0.9, a.crownY - 0.55, a.cx, a.crownY);
+    ringShape.quadraticCurveTo(a.cx - a.rx * 0.9, a.crownY - 0.55, a.cx - a.rx, a.springY);
+    ringShape.closePath();
+
+    const ringGeo = new THREE.ExtrudeGeometry(ringShape, { depth: bridgeWidth + 0.36, bevelEnabled: false, curveSegments: 20 });
+    ringGeo.translate(0, 0, -(bridgeWidth + 0.36) / 2);
+    const ringMesh = new THREE.Mesh(ringGeo, matStone);
+    ringMesh.castShadow = true;
+    ringMesh.receiveShadow = true;
+    registerPartMesh(ringMesh, 'ravoq');
+    bridgeGroup.add(ringMesh);
+
+    // Turquoise glazed accent keystone at arch apex
+    const keyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, bridgeWidth + 0.46), matTurquoise);
+    keyMesh.position.set(a.cx, a.crownY + thickness * 0.45, 0);
+    registerPartMesh(keyMesh, 'ravoq');
+    bridgeGroup.add(keyMesh);
+  });
+
+  // Massive Piers with Triangular Cutwaters (Tayanch ustunlar & suv kesgich burunlar)
+  const pierXs = [-18.6, -9.8, 9.8, 18.6];
+  pierXs.forEach((px, i) => {
+    const isBig = Math.abs(px) < 12;
+    const pw = isBig ? 3.8 : 2.2;
+    const pierH = isBig ? 7.6 : 6.7;
+    const pierGroup = new THREE.Group();
+
+    // Base plinth
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.5, 2.2, bridgeWidth + 1.1), matStone);
+    plinth.position.set(px, 0.2, 0);
+    plinth.receiveShadow = true;
+    plinth.castShadow = true;
+    registerPartMesh(plinth, 'ustun');
+    pierGroup.add(plinth);
+
+    // Main upstream & downstream triangular cutwaters
+    [-1, 1].forEach(side => {
+      const cutGeo = new THREE.CylinderGeometry(0.05, isBig ? 2.15 : 1.35, pierH, 4);
+      cutGeo.rotateY(Math.PI / 4);
+      const cutMesh = new THREE.Mesh(cutGeo, matStone);
+      cutMesh.position.set(px, pierH / 2 - 1.1, side * (halfW + (isBig ? 1.15 : 0.72)));
+      cutMesh.castShadow = true;
+      cutMesh.receiveShadow = true;
+      registerPartMesh(cutMesh, 'ustun');
+      pierGroup.add(cutMesh);
+
+      // Stepped brick buttress cap above cutwater
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(isBig ? 1.65 : 1.05, 1.4, 4), matDarkBrick);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.set(px, pierH - 0.5, side * (halfW + (isBig ? 1.15 : 0.72)));
+      cap.castShadow = true;
+      registerPartMesh(cap, 'ustun');
+      pierGroup.add(cap);
+
+      // Recessed decorative niche (taxmon) on upper spandrel wall above pier
+      const niche = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.0, 0.28), matDarkBrick);
+      niche.position.set(px, getBridgeDeckY(px) - 1.85, side * (halfW + 0.14));
+      registerPartMesh(niche, 'mustahkamlash');
+      pierGroup.add(niche);
+
+      const nicheCap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.25, 0.34), matTurquoise);
+      nicheCap.position.set(px, getBridgeDeckY(px) - 0.78, side * (halfW + 0.16));
+      registerPartMesh(nicheCap, 'mustahkamlash');
+      pierGroup.add(nicheCap);
+    });
+    bridgeGroup.add(pierGroup);
+  });
+
+  // Cambered Cobblestone Deck (Ko‘prik yo‘lagi & Tosh qoplama) + Parapets + Turquoise Girih Frieze
+  const deckSegments = 36;
+  const xMin = -34, xMax = 34;
+  const segLen = (xMax - xMin) / deckSegments;
+  const lanterns = [];
+
+  for (let i = 0; i < deckSegments; i++) {
+    const x0 = xMin + i * segLen;
+    const x1 = x0 + segLen;
+    const xm = (x0 + x1) / 2;
+    const y0 = getBridgeDeckY(x0);
+    const y1 = getBridgeDeckY(x1);
+    const ym = (y0 + y1) / 2;
+    const angle = Math.atan2(y1 - y0, x1 - x0);
+    const len = Math.hypot(x1 - x0, y1 - y0) + 0.08;
+
+    // Roadway cobblestone slab
+    const road = new THREE.Mesh(new THREE.BoxGeometry(len, 0.32, bridgeWidth - 0.9), matCobble);
+    road.position.set(xm, ym + 0.1, 0);
+    road.rotation.z = angle;
+    road.receiveShadow = true;
+    registerPartMesh(road, i % 2 === 0 ? 'qoplama' : 'yolak');
+    bridgeGroup.add(road);
+
+    // Raised stone sidewalks on both sides
+    [-1, 1].forEach(side => {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.42, 0.72), matStone);
+      curb.position.set(xm, ym + 0.24, side * (halfW - 0.85));
+      curb.rotation.z = angle;
+      curb.receiveShadow = true;
+      registerPartMesh(curb, 'yolak');
+      bridgeGroup.add(curb);
+
+      // Parapet wall
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(len, 1.18, 0.56), matBrick);
+      wall.position.set(xm, ym + 0.62, side * (halfW - 0.26));
+      wall.rotation.z = angle;
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      registerPartMesh(wall, 'mustahkamlash');
+      bridgeGroup.add(wall);
+
+      // Coping stone cap
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.72), matStone);
+      coping.position.set(xm, ym + 1.24, side * (halfW - 0.26));
+      coping.rotation.z = angle;
+      coping.receiveShadow = true;
+      registerPartMesh(coping, 'mustahkamlash');
+      bridgeGroup.add(coping);
+
+      // Exterior glazed turquoise tile frieze band
+      const tileBand = new THREE.Mesh(new THREE.BoxGeometry(len, 0.42, 0.16), matTile);
+      tileBand.position.set(xm, ym - 0.18, side * (halfW + 0.12));
+      tileBand.rotation.z = angle;
+      registerPartMesh(tileBand, 'mustahkamlash');
+      bridgeGroup.add(tileBand);
+
+      // Periodic crenels / merlons & oil lanterns
+      if (i % 4 === 2 && Math.abs(xm) < 28) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.52, 0.66), matStone);
+        post.position.set(xm, ym + 1.48, side * (halfW - 0.26));
+        post.castShadow = true;
+        bridgeGroup.add(post);
+
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.1, 8), matWood);
+        pole.position.set(xm, ym + 2.2, side * (halfW - 0.26));
+        bridgeGroup.add(pole);
+
+        const lampMat = new THREE.MeshStandardMaterial({
+          color: 0xffd07a, emissive: 0xffa638, emissiveIntensity: 0.35, roughness: 0.2
+        });
+        const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), lampMat);
+        lamp.position.set(xm, ym + 2.82, side * (halfW - 0.26));
+        bridgeGroup.add(lamp);
+
+        const pt = new THREE.PointLight(0xffb154, 0, 14);
+        pt.position.set(xm, ym + 2.85, side * (halfW - 0.26));
+        bridgeGroup.add(pt);
+        lanterns.push({ mat: lampMat, light: pt });
+      }
+    });
+  }
+
+  // Approach Ramps connecting [-34, -46] and [34, 46] smoothly to bank roads
+  [-1, 1].forEach(dir => {
+    const rampSteps = 6;
+    for (let i = 0; i < rampSteps; i++) {
+      const rx0 = dir * (34 + i * 2);
+      const rx1 = dir * (34 + (i + 1) * 2);
+      const xm = (rx0 + rx1) / 2;
+      const y0 = getBridgeDeckY(rx0);
+      const y1 = getBridgeDeckY(rx1);
+      const ym = (y0 + y1) / 2;
+      const ang = Math.atan2(y1 - y0, rx1 - rx0);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.15, ym + 0.5, bridgeWidth - 0.2), matCobble);
+      slab.position.set(xm, (ym - 0.5) / 2 + 0.3, 0);
+      slab.receiveShadow = true;
+      slab.castShadow = true;
+      registerPartMesh(slab, 'qoplama');
+      bridgeGroup.add(slab);
+
+      [-1, 1].forEach(side => {
+        const lowWall = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.9, 0.5), matBrick);
+        lowWall.position.set(xm, ym + 0.45, side * (halfW - 0.24));
+        lowWall.rotation.z = ang;
+        lowWall.castShadow = true;
+        bridgeGroup.add(lowWall);
+      });
+    }
+  });
+
+  // Four Corner Guldasta Turrets / Entry Pylons with Turquoise Domes
+  [[-28.5, -1], [-28.5, 1], [28.5, -1], [28.5, 1]].forEach(([tx, side]) => {
+    const baseY = getBridgeDeckY(tx);
+    const tower = new THREE.Group();
+    tower.position.set(tx, baseY, side * (halfW + 0.1));
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.38, 4.6, 12), matBrick);
+    shaft.position.y = 1.6;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    registerPartMesh(shaft, 'mustahkamlash');
+    tower.add(shaft);
+
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 0.55, 12), matTile);
+    band.position.y = 3.5;
+    tower.add(band);
+
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.12, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65), matTurquoise);
+    dome.position.y = 3.75;
+    dome.castShadow = true;
+    registerPartMesh(dome, 'mustahkamlash');
+    tower.add(dome);
+
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0xe6b85c, metalness: 0.75, roughness: 0.25 }));
+    finial.position.y = 5.1;
+    tower.add(finial);
+
+    bridgeGroup.add(tower);
+  });
+
+  // Central small viewing alcove / balcony markers on both sides
+  [-1, 1].forEach(side => {
+    const deckY = getBridgeDeckY(0);
+    const alcove = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.6, 1.5), matStone);
+    alcove.position.set(0, deckY - 0.1, side * (halfW + 0.55));
+    alcove.receiveShadow = true;
+    alcove.castShadow = true;
+    bridgeGroup.add(alcove);
+  });
+
+  scene.add(bridgeGroup);
+  updateProgress(64);
+
+  // ==================== SURROUNDING HISTORICAL ENVIRONMENT ====================
+  function createTree(x, z, type = 'chinor', scale = 1) {
+    const g = new THREE.Group();
+    const y = getTerrainY(x, z);
+    g.position.set(x, y, z);
+
+    const trunkH = (type === 'poplar' ? 5.2 : 3.2) * scale;
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18 * scale, 0.34 * scale, trunkH, 7),
+      matWood
+    );
+    trunk.position.y = trunkH / 2;
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    const leafColors = [0x4c7238, 0x5c8442, 0x3e622d, 0x6b8c47];
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: leafColors[Math.floor(Math.random() * leafColors.length)],
+      roughness: 0.9
+    });
+
+    if (type === 'poplar') {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.15 * scale, 7.6 * scale, 8), leafMat);
+      cone.position.y = trunkH + 2.8 * scale;
+      cone.castShadow = true;
+      g.add(cone);
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const blob = new THREE.Mesh(new THREE.DodecahedronGeometry((1.5 + Math.random() * 0.6) * scale, 0), leafMat);
+        blob.position.set((Math.random() - 0.5) * 1.4 * scale, trunkH + (0.6 + i * 0.45) * scale, (Math.random() - 0.5) * 1.4 * scale);
+        blob.castShadow = true;
+        g.add(blob);
+      }
+    }
+    scene.add(g);
+  }
+
+  // Riverside Trees (both banks)
+  const treeCoords = [
+    [-33, -12, 'chinor', 1.15], [-36, -24, 'poplar', 1.1], [-32, 13, 'chinor', 1.0],
+    [-35, 25, 'poplar', 1.2], [-34, 34, 'chinor', 0.95], [-40, -34, 'chinor', 1.25],
+    [-42, 10, 'poplar', 0.9], [-55, 22, 'chinor', 1.1], [-58, -8, 'poplar', 1.15],
+    [33, -14, 'chinor', 1.1], [35, -28, 'poplar', 1.1], [32, 12, 'chinor', 1.05],
+    [34, 24, 'poplar', 1.2], [39, 34, 'chinor', 1.15], [44, 15, 'chinor', 0.95],
+    [36, -42, 'poplar', 1.1], [34, 46, 'chinor', 1.05], [-35, -45, 'chinor', 1.0]
+  ];
+  treeCoords.forEach(([x, z, type, s]) => createTree(x, z, type, s));
+
+  // River Rocks & Reeds along edges
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d7669, roughness: 0.95 });
+  const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c7a3e, roughness: 0.88 });
+  for (let i = 0; i < 48; i++) {
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const rx = side * (23.5 + Math.random() * 5.2);
+    const rz = (Math.random() - 0.5) * 115;
+    if (Math.abs(rz) < 5.5) continue;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + Math.random() * 0.9, 0), rockMat);
+    rock.scale.set(1.2, 0.65, 1.0);
+    rock.position.set(rx, getTerrainY(rx, rz) + 0.12, rz);
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+  for (let i = 0; i < 70; i++) {
+    const side = Math.random() > 0.5 ? 1 : -1;
+    const rx = side * (24.5 + Math.random() * 3.2);
+    const rz = (Math.random() - 0.5) * 110;
+    if (Math.abs(rz) < 6.0) continue;
+    const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 1.5 + Math.random() * 1.1, 5), reedMat);
+    reed.position.set(rx, 0.75, rz);
+    reed.rotation.z = (Math.random() - 0.5) * 0.25;
+    scene.add(reed);
+  }
+
+  // West Bank: Caravanserai (Karvon to‘xtash joyi) & Market Tents
+  const csGroup = new THREE.Group();
+  csGroup.position.set(-51, getTerrainY(-51, -20), -20);
+
+  const csFloor = new THREE.Mesh(new THREE.BoxGeometry(20, 0.5, 16), matStone);
+  csFloor.receiveShadow = true;
+  csGroup.add(csFloor);
+
+  // Courtyard walls
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(20, 4.8, 1.2), matBrick);
+  backW.position.set(0, 2.4, -7.4); backW.castShadow = true; backW.receiveShadow = true; csGroup.add(backW);
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.6, 16), matBrick);
+  sideL.position.set(-9.4, 2.3, 0); sideL.castShadow = true; csGroup.add(sideL);
+  const sideR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.6, 16), matBrick);
+  sideR.position.set(9.4, 2.3, 0); sideR.castShadow = true; csGroup.add(sideR);
+  // Front gateway pillars & pishtaq
+  [-5.6, 5.6].forEach(gx => {
+    const fw = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.6, 1.2), matBrick);
+    fw.position.set(gx, 2.3, 7.4); fw.castShadow = true; csGroup.add(fw);
+  });
+  const portalTop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 1.5), matBrick);
+  portalTop.position.set(0, 5.6, 7.4); portalTop.castShadow = true; csGroup.add(portalTop);
+  const portalTile = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.55, 1.62), matTile);
+  portalTile.position.set(0, 6.45, 7.4); csGroup.add(portalTile);
+  const csDome = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), matTurquoise);
+  csDome.position.set(0, 4.8, -4.5); csDome.castShadow = true; csGroup.add(csDome);
+  scene.add(csGroup);
+
+  // West Bank: Rest Area (Dam olish hududi / Choyxona so‘ri) + Market Stalls
+  const restGroup = new THREE.Group();
+  restGroup.position.set(-46, getTerrainY(-46, 17), 17);
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xb85636, roughness: 0.92, side: THREE.DoubleSide });
+  const canopyMat2 = new THREE.MeshStandardMaterial({ color: 0x26797d, roughness: 0.92, side: THREE.DoubleSide });
+
+  const soriBase = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.6, 4.2), matWood);
+  soriBase.position.y = 0.3; soriBase.castShadow = true; restGroup.add(soriBase);
+  const carpet = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.12, 3.6), new THREE.MeshStandardMaterial({ color: 0x9c2f2f, roughness: 0.95 }));
+  carpet.position.y = 0.65; restGroup.add(carpet);
+  [[-2.3, -1.8], [2.3, -1.8], [-2.3, 1.8], [2.3, 1.8]].forEach(([px, pz]) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.2, 6), matWood);
+    p.position.set(px, 1.6, pz); p.castShadow = true; restGroup.add(p);
+  });
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.3, 1.4, 4), canopyMat2);
+  roof.rotation.y = Math.PI / 4; roof.position.y = 3.7; roof.castShadow = true; restGroup.add(roof);
+
+  // Spice & Carpet stall beside rest area
+  const stall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.8, 2.0), matWood);
+  stall.position.set(6.5, 0.4, -3.5); restGroup.add(stall);
+  const stallAwning = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.15, 2.8), canopyMat);
+  stallAwning.position.set(6.5, 2.4, -3.5); stallAwning.rotation.x = 0.15; stallAwning.castShadow = true; restGroup.add(stallAwning);
+  [4.8, 8.2].forEach(sx => {
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), matWood);
+    sp.position.set(sx, 1.2, -3.5); restGroup.add(sp);
+  });
+  scene.add(restGroup);
+
+  // East Bank: Ancient Central Asian City Skyline (Qadimiy shahar manzarasi)
+  const cityGroup = new THREE.Group();
+  const adobeMat = new THREE.MeshStandardMaterial({ color: 0xcab086, roughness: 0.94 });
+  const houses = [
+    [52, -16, 7, 5, 7, true], [62, -22, 9, 6, 8, false], [68, -10, 8, 5.5, 7, true],
+    [58, 12, 7.5, 4.8, 6.5, false], [66, 20, 8.5, 5.8, 7.5, true], [74, -20, 10, 7.5, 9, true],
+    [76, 4, 8, 6.2, 8, false], [80, 18, 9, 5.5, 8, false], [55, -30, 8, 5.2, 7, false]
+  ];
+  houses.forEach(([hx, hz, hw, hh, hd, hasDome]) => {
+    const hy = getTerrainY(hx, hz);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd), Math.random() > 0.5 ? adobeMat : matBrick);
+    box.position.set(hx, hy + hh / 2, hz);
+    box.castShadow = true; box.receiveShadow = true;
+    cityGroup.add(box);
+    if (hasDome) {
+      const dm = new THREE.Mesh(new THREE.SphereGeometry(hw * 0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), Math.random() > 0.35 ? matTurquoise : adobeMat);
+      dm.position.set(hx, hy + hh + 0.1, hz);
+      dm.castShadow = true;
+      cityGroup.add(dm);
+    }
+  });
+  // Tall Brick Minaret (Minora)
+  const minX = 63, minZ = -14;
+  const minY = getTerrainY(minX, minZ);
+  const minaret = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.25, 22, 16), matBrick);
+  minaret.position.set(minX, minY + 11, minZ);
+  minaret.castShadow = true;
+  cityGroup.add(minaret);
+  const minBand1 = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.6, 1.1, 16), matTile);
+  minBand1.position.set(minX, minY + 14.5, minZ);
+  cityGroup.add(minBand1);
+  const minBand2 = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.28, 1.0, 16), matTile);
+  minBand2.position.set(minX, minY + 19.2, minZ);
+  cityGroup.add(minBand2);
+  const minLantern = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.25, 2.4, 12), matDarkBrick);
+  minLantern.position.set(minX, minY + 22.8, minZ);
+  cityGroup.add(minLantern);
+  const minCap = new THREE.Mesh(new THREE.SphereGeometry(1.32, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), matTurquoise);
+  minCap.position.set(minX, minY + 24.0, minZ);
+  cityGroup.add(minCap);
+  scene.add(cityGroup);
+
+  // Distant Mountains Ring (Zarafshon / Nurota silhouettes)
+  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x8f8272, roughness: 1.0, flatShading: true });
+  for (let i = 0; i < 26; i++) {
+    const ang = (i / 26) * Math.PI * 2;
+    const dist = 148 + (i % 3) * 18;
+    const h = 24 + (i % 5) * 11 + Math.sin(i * 2.3) * 7;
+    const r = 24 + (i % 4) * 9;
+    const mtn = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mtnMat);
+    mtn.position.set(Math.cos(ang) * dist, h / 2 - 4, Math.sin(ang) * dist);
+    mtn.rotation.y = i * 1.1;
+    scene.add(mtn);
+  }
+
+  updateProgress(78);
+
+  // ==================== BUILD MOVING CARAVAN & PEOPLE ====================
+  const caravanEntities = [];
+
+  function createPersonModel(robeColor = 0x2a5a7a, turbanColor = 0xf2e8d5, hasCargo = false) {
+    const g = new THREE.Group();
+    const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.85 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xc99672, roughness: 0.8 });
+    const turbMat = new THREE.MeshStandardMaterial({ color: turbanColor, roughness: 0.88 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.05, 8), robeMat);
+    body.position.y = 0.92; body.castShadow = true; g.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), skinMat);
+    head.position.y = 1.6; head.castShadow = true; g.add(head);
+
+    const turban = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.08, 6, 12), turbMat);
+    turban.position.y = 1.72; turban.rotation.x = Math.PI / 2; g.add(turban);
+
+    const legGeo = new THREE.BoxGeometry(0.14, 0.55, 0.16);
+    const legL = new THREE.Mesh(legGeo, matWood); legL.position.set(-0.1, 0.27, 0); g.add(legL);
+    const legR = new THREE.Mesh(legGeo, matWood); legR.position.set(0.1, 0.27, 0); g.add(legR);
+
+    const armGeo = new THREE.BoxGeometry(0.11, 0.52, 0.11);
+    const armL = new THREE.Mesh(armGeo, robeMat); armL.position.set(-0.3, 1.15, 0); g.add(armL);
+    const armR = new THREE.Mesh(armGeo, robeMat); armR.position.set(0.3, 1.15, 0); g.add(armR);
+
+    if (hasCargo) {
+      const sack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.36), new THREE.MeshStandardMaterial({ color: 0xa67442, roughness: 0.9 }));
+      sack.position.set(0, 1.38, -0.26); sack.castShadow = true; g.add(sack);
+    }
+
+    // Orient facing +X along bridge travel direction
+    g.rotation.y = Math.PI / 2;
+    g.userData.legs = [legL, legR];
+    g.userData.arms = [armL, armR];
+    return g;
+  }
+
+  function createCamelModel(clothColor = 0xa83a2c) {
+    const g = new THREE.Group();
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xc2935e, roughness: 0.92 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x7d5834, roughness: 0.92 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: clothColor, roughness: 0.85 });
+
+    // Body facing +X
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.88, 0.82), furMat);
+    torso.position.y = 1.62; torso.castShadow = true; g.add(torso);
+
+    // Two Bactrian humps
+    const hump1 = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), darkMat);
+    hump1.position.set(-0.35, 2.2, 0); hump1.scale.set(0.95, 1.1, 0.8); g.add(hump1);
+    const hump2 = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), darkMat);
+    hump2.position.set(0.35, 2.25, 0); hump2.scale.set(0.95, 1.15, 0.8); g.add(hump2);
+
+    // Cargo saddlecloth & bales
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.56, 0.94), clothMat);
+    cloth.position.set(0, 1.72, 0); g.add(cloth);
+    [-0.56, 0.56].forEach(cz => {
+      const bale = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.34), new THREE.MeshStandardMaterial({ color: 0xd4aa6a, roughness: 0.9 }));
+      bale.position.set(0, 1.78, cz); bale.castShadow = true; g.add(bale);
+    });
+
+    // Neck & Head
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.05, 8), furMat);
+    neck.position.set(1.05, 2.0, 0); neck.rotation.z = -0.58; neck.castShadow = true; g.add(neck);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.28, 0.28), furMat);
+    head.position.set(1.48, 2.38, 0); head.castShadow = true; g.add(head);
+
+    // 4 Articulated Legs
+    const legGeo = new THREE.BoxGeometry(0.17, 1.25, 0.17);
+    const legs = [];
+    [[0.62, 0.28], [0.62, -0.28], [-0.62, 0.28], [-0.62, -0.28]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(legGeo, furMat);
+      leg.position.set(lx, 0.62, lz); leg.castShadow = true; g.add(leg);
+      legs.push(leg);
+    });
+    g.userData.legs = legs;
+    return g;
+  }
+
+  function createHorseModel(coatColor = 0x5c3c24, withRider = true) {
+    const g = new THREE.Group();
+    const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.85 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.66, 0.64), coatMat);
+    body.position.y = 1.22; body.castShadow = true; g.add(body);
+
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.3), coatMat);
+    neck.position.set(0.74, 1.62, 0); neck.rotation.z = -0.45; neck.castShadow = true; g.add(neck);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.24), coatMat);
+    head.position.set(1.02, 1.88, 0); head.rotation.z = -0.2; head.castShadow = true; g.add(head);
+
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.12), matWood);
+    tail.position.set(-0.82, 1.05, 0); tail.rotation.z = 0.25; g.add(tail);
+
+    const legGeo = new THREE.BoxGeometry(0.13, 0.92, 0.13);
+    const legs = [];
+    [[0.52, 0.22], [0.52, -0.22], [-0.52, 0.22], [-0.52, -0.22]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(legGeo, coatMat);
+      leg.position.set(lx, 0.46, lz); leg.castShadow = true; g.add(leg);
+      legs.push(leg);
+    });
+    g.userData.legs = legs;
+
+    if (withRider) {
+      const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.72, 8), new THREE.MeshStandardMaterial({ color: 0x1e5c6b, roughness: 0.85 }));
+      rider.position.set(-0.04, 1.88, 0); rider.castShadow = true; g.add(rider);
+      const rh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0xc99672 }));
+      rh.position.set(-0.04, 2.38, 0); g.add(rh);
+      const rt = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.06, 6, 10), new THREE.MeshStandardMaterial({ color: 0xf2e8d5 }));
+      rt.position.set(-0.04, 2.48, 0); rt.rotation.x = Math.PI / 2; g.add(rt);
+    }
+    return g;
+  }
+
+  // Populate two non-colliding lanes (Eastbound +X at z=+1.85, Westbound -X at z=-1.85)
+  const laneSpecs = [
+    // Eastbound caravan (+1)
+    { type: 'person', x: -24, z: 1.85, dir: 1, speed: 2.15, color: 0x2b6b70, cargo: false },
+    { type: 'camel',  x: -29, z: 1.85, dir: 1, speed: 2.15, color: 0x9c322b },
+    { type: 'camel',  x: -35, z: 1.85, dir: 1, speed: 2.15, color: 0x286f73 },
+    { type: 'person', x: -40, z: 1.85, dir: 1, speed: 2.15, color: 0xb8623b, cargo: true },
+    { type: 'horse',  x: -5,  z: 1.85, dir: 1, speed: 2.85, color: 0x4d311d },
+    { type: 'person', x: 16,  z: 1.85, dir: 1, speed: 2.0,  color: 0x3b4d78, cargo: true },
+    // Westbound travelers (-1)
+    { type: 'camel',  x: 22,  z: -1.85, dir: -1, speed: 2.1, color: 0xb57b2f },
+    { type: 'person', x: 17,  z: -1.85, dir: -1, speed: 2.1, color: 0x7c3442, cargo: false },
+    { type: 'horse',  x: -2,  z: -1.85, dir: -1, speed: 2.9, color: 0x8b6745 },
+    { type: 'person', x: -16, z: -1.85, dir: -1, speed: 1.9, color: 0x486e3b, cargo: true },
+    { type: 'person', x: -24, z: -1.85, dir: -1, speed: 1.9, color: 0x69503b, cargo: false }
+  ];
+
+  laneSpecs.forEach((sp, i) => {
+    let mesh;
+    if (sp.type === 'camel') mesh = createCamelModel(sp.color);
+    else if (sp.type === 'horse') mesh = createHorseModel(sp.color, true);
+    else mesh = createPersonModel(sp.color, 0xf2e8d5, sp.cargo);
+
+    mesh.position.set(sp.x, getBridgeDeckY(sp.x) + 0.25, sp.z);
+    if (sp.dir === -1) mesh.rotation.y += Math.PI;
+    scene.add(mesh);
+
+    caravanEntities.push({
+      mesh,
+      type: sp.type,
+      x: sp.x,
+      z: sp.z,
+      dir: sp.dir,
+      speed: sp.speed,
+      phase: i * 1.4
+    });
+  });
+
+  // Third-person explorer avatar
+  const playerAvatar = createPersonModel(0xd9a74a, 0xffffff, false);
+  playerAvatar.position.set(-22, getBridgeDeckY(-22) + 0.25, 0.2);
+  playerAvatar.visible = false;
+  scene.add(playerAvatar);
+
+  updateProgress(92);
+
+  // ==================== CAMERA, CONTROLS & STATE ====================
+  let cameraMode = 'overview'; // 'overview' | 'first' | 'third' | 'river'
+  let caravanSpeedMult = 1;
+  let showHotspots = true;
+  let selectedPartId = null;
+  let activeTimeMode = 'noon';
+
+  // Orbit state (overview & river)
+  const orbitState = {
+    theta: 0.48,
+    phi: 1.12,
+    radius: 56,
+    target: new THREE.Vector3(0, 6.2, 0),
+    desiredTheta: 0.48,
+    desiredPhi: 1.12,
+    desiredRadius: 56,
+    desiredTarget: new THREE.Vector3(0, 6.2, 0)
+  };
+
+  // Player / First-Person & Third-Person state
+  const player = {
+    pos: new THREE.Vector3(-22, getBridgeDeckY(-22) + 0.25, 0),
+    yaw: Math.PI / 2, // looking along +X toward bridge center
+    pitch: -0.05,
+    walkSpeed: 7.5
+  };
+
+  let isDragging = false;
+  let lastPtrX = 0;
+  let lastPtrY = 0;
+  const keys = {};
+  const joyInput = { x: 0, y: 0 };
+
+  function setCameraMode(mode) {
+    cameraMode = mode;
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === mode));
+    document.getElementById('crosshair').classList.toggle('visible', mode === 'first');
+    playerAvatar.visible = (mode === 'third');
+
+    if (mode !== 'first' && document.pointerLockElement === renderer.domElement) {
+      document.exitPointerLock && document.exitPointerLock();
+    }
+
+    if (mode === 'overview') {
+      orbitState.desiredTheta = 0.52;
+      orbitState.desiredPhi = 1.14;
+      orbitState.desiredRadius = 56;
+      orbitState.desiredTarget.set(0, 6.0, 0);
+    } else if (mode === 'river') {
+      orbitState.desiredTheta = 0.22;
+      orbitState.desiredPhi = 1.46;
+      orbitState.desiredRadius = 29;
+      orbitState.desiredTarget.set(0, 4.2, 0);
+    } else if (mode === 'first') {
+      if (Math.abs(player.pos.x) > 46 || Math.abs(player.pos.z) > 3.6) {
+        player.pos.set(-24, getBridgeDeckY(-24) + 0.25, 0.0);
+        player.yaw = Math.PI / 2;
+        player.pitch = -0.04;
+      }
+    } else if (mode === 'third') {
+      playerAvatar.visible = true;
+    }
+  }
+
+  // Smooth camera transition helper for minimap / hotspot click
+  function flyTo(posArr, targetArr) {
+    if (cameraMode === 'first' || cameraMode === 'third') {
+      setCameraMode('overview');
+    }
+    const target = new THREE.Vector3(targetArr[0], targetArr[1], targetArr[2]);
+    const pos = new THREE.Vector3(posArr[0], posArr[1], posArr[2]);
+    const diff = pos.clone().sub(target);
+    const radius = Math.max(8, Math.min(95, diff.length()));
+    orbitState.desiredTarget.copy(target);
+    orbitState.desiredRadius = radius;
+    orbitState.desiredTheta = Math.atan2(diff.x, diff.z);
+    orbitState.desiredPhi = Math.max(0.28, Math.min(1.52, Math.acos(Math.max(-1, Math.min(1, diff.y / radius)))));
+  }
+
+  // ==================== INPUT LISTENERS ====================
+  window.addEventListener('keydown', e => {
+    const code = e.code;
+    keys[code] = true;
+    if (code === 'Digit1') setCameraMode('overview');
+    if (code === 'Digit2') setCameraMode('first');
+    if (code === 'Digit3') setCameraMode('third');
+    if (code === 'Digit4') setCameraMode('river');
+    if (code === 'KeyE') inspectNearestOrSelected();
+    if (code === 'Escape') {
+      const histOpen = document.getElementById('history-modal').classList.contains('open');
+      if (histOpen) {
+        document.getElementById('history-modal').classList.remove('open');
+      } else {
+        toggleMenu();
+      }
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Pointer & Wheel for orbit / look
+  const canvasEl = renderer.domElement;
+  canvasEl.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    isDragging = true;
+    lastPtrX = e.clientX;
+    lastPtrY = e.clientY;
+    startAmbientAudioOnGesture();
+  });
+  window.addEventListener('pointerup', () => { isDragging = false; });
+  window.addEventListener('pointermove', e => {
+    if (document.pointerLockElement === canvasEl && (cameraMode === 'first' || cameraMode === 'third')) {
+      player.yaw -= e.movementX * 0.0028;
+      player.pitch = Math.max(-0.85, Math.min(0.85, player.pitch - e.movementY * 0.0026));
+      return;
+    }
+    if (!isDragging) return;
+    const dx = e.clientX - lastPtrX;
+    const dy = e.clientY - lastPtrY;
+    lastPtrX = e.clientX;
+    lastPtrY = e.clientY;
+
+    if (cameraMode === 'overview' || cameraMode === 'river') {
+      orbitState.desiredTheta -= dx * 0.0065;
+      orbitState.desiredPhi = Math.max(0.24, Math.min(1.52, orbitState.desiredPhi - dy * 0.0055));
+    } else {
+      player.yaw -= dx * 0.0045;
+      player.pitch = Math.max(-0.82, Math.min(0.82, player.pitch - dy * 0.004));
+    }
+  });
+  canvasEl.addEventListener('wheel', e => {
+    if (cameraMode === 'overview' || cameraMode === 'river') {
+      orbitState.desiredRadius = Math.max(10, Math.min(98, orbitState.desiredRadius + e.deltaY * 0.045));
+    }
+  }, { passive: true });
+
+  // Raycaster click to inspect bridge parts
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  let clickStartPos = { x: 0, y: 0 };
+  canvasEl.addEventListener('mousedown', e => { clickStartPos = { x: e.clientX, y: e.clientY }; });
+  canvasEl.addEventListener('click', e => {
+    const moved = Math.hypot(e.clientX - clickStartPos.x, e.clientY - clickStartPos.y);
+    if (moved > 6) return;
+    if (cameraMode === 'first' && document.pointerLockElement !== canvasEl) {
+      try { canvasEl.requestPointerLock && canvasEl.requestPointerLock(); } catch (_) {}
+    }
+    const rect = canvasEl.getBoundingClientRect();
+    pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hits = raycaster.intersectObjects(clickableMeshes, false);
+    if (hits.length > 0 && hits[0].object.userData.partId) {
+      selectStructurePart(hits[0].object.userData.partId, true);
+    }
+  });
+
+  // Mobile Virtual Joystick
+  const joyZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joystick-knob');
+  let joyActive = false;
+  function handleJoyMove(clientX, clientY) {
+    const r = joyZone.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const maxR = r.width / 2 - 20;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    joyInput.x = dx / maxR;
+    joyInput.y = dy / maxR;
+  }
+  joyZone.addEventListener('touchstart', e => { joyActive = true; handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  joyZone.addEventListener('touchmove', e => { if (!joyActive) return; handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  const resetJoy = () => {
+    joyActive = false; joyInput.x = 0; joyInput.y = 0;
+    joyKnob.style.transform = 'translate(-50%, -50%)';
+  };
+  joyZone.addEventListener('touchend', resetJoy);
+  joyZone.addEventListener('touchcancel', resetJoy);
+  document.getElementById('touch-inspect').addEventListener('click', () => inspectNearestOrSelected());
+
+  function updateMobileVisibility(setting = 'auto') {
+    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+    const show = setting === 'on' || (setting === 'auto' && isTouch);
+    document.getElementById('mobile-controls').classList.toggle('visible', show);
+  }
+  updateMobileVisibility('auto');
+
+  // ==================== HOTSPOTS & PART INSPECTOR ====================
+  const hotspotsLayer = document.getElementById('hotspots-layer');
+  const partPillsContainer = document.getElementById('part-pills');
+  const menuStructureLinks = document.getElementById('menu-structure-links');
+  const hotspotEls = [];
+
+  STRUCTURE_PARTS.forEach(p => {
+    // 3D Floating pin
+    const pin = document.createElement('button');
+    pin.className = 'hotspot-pin';
+    pin.innerHTML = `<span class="hotspot-dot">${p.num}</span><span>${p.name}</span>`;
+    pin.addEventListener('click', e => {
+      e.stopPropagation();
+      selectStructurePart(p.id, true);
+    });
+    hotspotsLayer.appendChild(pin);
+    hotspotEls.push({ part: p, el: pin });
+
+    // Panel quick-switch pill
+    const pill = document.createElement('button');
+    pill.className = 'pill-btn';
+    pill.dataset.part = p.id;
+    pill.textContent = p.name;
+    pill.addEventListener('click', () => selectStructurePart(p.id, true));
+    partPillsContainer.appendChild(pill);
+
+    // Menu link
+    const ml = document.createElement('button');
+    ml.className = 'pill-btn';
+    ml.textContent = `${p.num}. ${p.name}`;
+    ml.addEventListener('click', () => {
+      document.getElementById('menu-modal').classList.remove('open');
+      selectStructurePart(p.id, true);
+    });
+    menuStructureLinks.appendChild(ml);
+  });
+
+  function clearPartHighlights() {
+    Object.values(partMaterialsMap).forEach(mats => {
+      mats.forEach(m => { if (m.emissive) { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; } });
+    });
+  }
+
+  function selectStructurePart(partId, doFly = false) {
+    const part = STRUCTURE_PARTS.find(p => p.id === partId);
+    if (!part) return;
+    selectedPartId = partId;
+
+    clearPartHighlights();
+    (partMaterialsMap[partId] || []).forEach(m => {
+      if (m.emissive) { m.emissive.setHex(0xd9a74a); m.emissiveIntensity = 0.28; }
+    });
+
+    document.getElementById('part-category').textContent = part.category;
+    document.getElementById('part-title').textContent = part.name;
+    document.getElementById('part-desc').textContent = part.desc;
+    document.getElementById('part-meta').textContent = part.meta;
+    document.getElementById('part-panel').classList.add('open');
+
+    document.querySelectorAll('.pill-btn[data-part]').forEach(el => {
+      el.classList.toggle('active', el.dataset.part === partId);
+    });
+    hotspotEls.forEach(h => h.el.classList.toggle('selected', h.part.id === partId));
+
+    if (doFly && (cameraMode === 'overview' || cameraMode === 'river')) {
+      flyTo([part.camOffset.x, part.camOffset.y, part.camOffset.z], [part.focusPos.x, part.focusPos.y, part.focusPos.z]);
+    }
+  }
+
+  function inspectNearestOrSelected() {
+    let best = STRUCTURE_PARTS[0];
+    let bestDist = Infinity;
+    const refPos = (cameraMode === 'first' || cameraMode === 'third') ? player.pos : camera.position;
+    STRUCTURE_PARTS.forEach(p => {
+      const d = refPos.distanceTo(p.pinPos);
+      if (d < bestDist) { bestDist = d; best = p; }
+    });
+    selectStructurePart(best.id, false);
+  }
+
+  document.getElementById('close-part-panel').addEventListener('click', () => {
+    document.getElementById('part-panel').classList.remove('open');
+    clearPartHighlights();
+    selectedPartId = null;
+    hotspotEls.forEach(h => h.el.classList.remove('selected'));
+  });
+
+  // ==================== HISTORICAL MODAL ====================
+  const historyTabsEl = document.getElementById('history-tabs');
+  const historyContentEl = document.getElementById('history-content');
+  function renderHistoryTab(id) {
+    const sec = HISTORY_SECTIONS.find(s => s.id === id) || HISTORY_SECTIONS[0];
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === sec.id));
+    historyContentEl.innerHTML = `<h3>${sec.title}</h3>${sec.body}`;
+  }
+  HISTORY_SECTIONS.forEach(sec => {
+    const b = document.createElement('button');
+    b.className = 'tab-btn';
+    b.dataset.tab = sec.id;
+    b.textContent = sec.tab;
+    b.addEventListener('click', () => renderHistoryTab(sec.id));
+    historyTabsEl.appendChild(b);
+  });
+  renderHistoryTab(HISTORY_SECTIONS[0].id);
+
+  // ==================== MINIMAP (INTERACTIVE CANVAS) ====================
+  const mapCanvas = document.getElementById('minimap-canvas');
+  const mctx = mapCanvas.getContext('2d');
+  function worldToMap(x, z) {
+    const mw = mapCanvas.width;
+    const mh = mapCanvas.height;
+    const mx = ((x + 82) / 164) * mw;
+    const mz = ((z + 44) / 88) * mh;
+    return { x: mx, y: mz };
+  }
+  function drawMinimap() {
+    const w = mapCanvas.width, h = mapCanvas.height;
+    // Land banks
+    mctx.fillStyle = '#c4a776';
+    mctx.fillRect(0, 0, w, h);
+    // Green oasis patches
+    mctx.fillStyle = '#5c7c48';
+    mctx.beginPath(); mctx.ellipse(w * 0.28, h * 0.72, 34, 22, 0, 0, Math.PI * 2); mctx.fill();
+    mctx.beginPath(); mctx.ellipse(w * 0.72, h * 0.24, 30, 18, 0, 0, Math.PI * 2); mctx.fill();
+
+    // River channel
+    const rL = worldToMap(-26, 0).x;
+    const rR = worldToMap(26, 0).x;
+    mctx.fillStyle = '#24748c';
+    mctx.fillRect(rL, 0, rR - rL, h);
+    mctx.fillStyle = '#3899ad';
+    mctx.fillRect(rL + 10, 0, (rR - rL) - 20, h);
+
+    // Caravan Road
+    const pStart = worldToMap(-80, 0);
+    const pEnd = worldToMap(80, 0);
+    mctx.strokeStyle = '#9e7d4b';
+    mctx.lineWidth = 10;
+    mctx.beginPath(); mctx.moveTo(pStart.x, pStart.y); mctx.lineTo(pEnd.x, pEnd.y); mctx.stroke();
+
+    // Bridge
+    const bL = worldToMap(-34, 0).x;
+    const bR = worldToMap(34, 0).x;
+    mctx.fillStyle = '#f0cb78';
+    mctx.strokeStyle = '#59371d';
+    mctx.lineWidth = 2;
+    mctx.fillRect(bL, pStart.y - 8, bR - bL, 16);
+    mctx.strokeRect(bL, pStart.y - 8, bR - bL, 16);
+
+    // Caravanserai & City markers
+    const cs = worldToMap(-51, -20);
+    mctx.fillStyle = '#b8623b';
+    mctx.fillRect(cs.x - 14, cs.y - 11, 28, 22);
+    const ct = worldToMap(63, -14);
+    mctx.fillStyle = '#1f7075';
+    mctx.fillRect(ct.x - 16, ct.y - 13, 32, 26);
+
+    // Landmarks
+    MAP_LANDMARKS.forEach(lm => {
+      const p = worldToMap(lm.x, lm.z);
+      mctx.fillStyle = lm.color;
+      mctx.beginPath(); mctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); mctx.fill();
+      mctx.strokeStyle = '#0e1b2b'; mctx.lineWidth = 1.5; mctx.stroke();
+    });
+
+    // Live Caravan Dots
+    caravanEntities.forEach(e => {
+      const p = worldToMap(e.x, e.z);
+      mctx.fillStyle = e.type === 'camel' ? '#ff914d' : (e.type === 'horse' ? '#fff3b0' : '#ffcf86');
+      mctx.beginPath(); mctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); mctx.fill();
+    });
+
+    // Camera / Player Marker
+    const refPos = (cameraMode === 'first' || cameraMode === 'third') ? player.pos : camera.position;
+    const cp = worldToMap(refPos.x, refPos.z);
+    mctx.fillStyle = '#6ee0d9';
+    mctx.beginPath(); mctx.arc(cp.x, cp.y, 5.5, 0, Math.PI * 2); mctx.fill();
+    mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2; mctx.stroke();
+  }
+
+  mapCanvas.addEventListener('click', e => {
+    const rect = mapCanvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * mapCanvas.width;
+    const cy = ((e.clientY - rect.top) / rect.height) * mapCanvas.height;
+    let chosen = null, best = 28;
+    MAP_LANDMARKS.forEach(lm => {
+      const p = worldToMap(lm.x, lm.z);
+      const d = Math.hypot(cx - p.x, cy - p.y);
+      if (d < best) { best = d; chosen = lm; }
+    });
+    if (chosen) {
+      flyTo(chosen.cam.pos, chosen.cam.target);
+    } else {
+      // Fly near clicked map position
+      const wx = (cx / mapCanvas.width) * 164 - 82;
+      const wz = (cy / mapCanvas.height) * 88 - 44;
+      flyTo([wx - 10, 18, wz + 22], [wx, 4.5, wz]);
+    }
+  });
+
+  // ==================== TIME OF DAY ====================
+  function setTimeOfDay(mode) {
+    activeTimeMode = mode;
+    const labelMap = { morning: 'Tong', noon: 'Kunduz', sunset: 'Shom' };
+    document.getElementById('time-label').textContent = labelMap[mode];
+    document.querySelectorAll('#time-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.time === mode));
+
+    if (mode === 'morning') {
+      sunLight.position.set(-68, 42, 34);
+      sunLight.color.setHex(0xffdfc0); sunLight.intensity = 1.25;
+      hemiLight.color.setHex(0xd9e8f5); hemiLight.groundColor.setHex(0x525f6a); hemiLight.intensity = 0.7;
+      skyUniforms.topColor.value.setHex(0x4f84b0);
+      skyUniforms.bottomColor.value.setHex(0xf2d1b3);
+      skyUniforms.sunColor.value.setHex(0xffe5b8);
+      waterUniforms.uDeepColor.value.setHex(0x1b596e);
+      waterUniforms.uSkyColor.value.setHex(0xc8d8e6);
+      scene.fog.color.setHex(0xe5d3be);
+      lanterns.forEach(l => { l.light.intensity = 0.25; l.mat.emissiveIntensity = 0.45; });
+    } else if (mode === 'sunset') {
+      sunLight.position.set(78, 18, -22);
+      sunLight.color.setHex(0xff9a52); sunLight.intensity = 1.4;
+      hemiLight.color.setHex(0x7c5c75); hemiLight.groundColor.setHex(0x2d2a32); hemiLight.intensity = 0.52;
+      skyUniforms.topColor.value.setHex(0x1d2b4f);
+      skyUniforms.bottomColor.value.setHex(0xe8834d);
+      skyUniforms.sunColor.value.setHex(0xffb463);
+      waterUniforms.uDeepColor.value.setHex(0x152f46);
+      waterUniforms.uSkyColor.value.setHex(0xc97b62);
+      scene.fog.color.setHex(0x9e6a56);
+      lanterns.forEach(l => { l.light.intensity = 1.8; l.mat.emissiveIntensity = 2.0; });
+    } else {
+      sunLight.position.set(55, 68, 42);
+      sunLight.color.setHex(0xfff2cf); sunLight.intensity = 1.55;
+      hemiLight.color.setHex(0xfff1d6); hemiLight.groundColor.setHex(0x4f6170); hemiLight.intensity = 0.78;
+      skyUniforms.topColor.value.setHex(0x3b7fb3);
+      skyUniforms.bottomColor.value.setHex(0xead6b6);
+      skyUniforms.sunColor.value.setHex(0xfff4c2);
+      waterUniforms.uDeepColor.value.setHex(0x16536b);
+      waterUniforms.uSkyColor.value.setHex(0x9bc7da);
+      scene.fog.color.setHex(0xd9ccb2);
+      lanterns.forEach(l => { l.light.intensity = 0; l.mat.emissiveIntensity = 0.25; });
+    }
+    const dir = sunLight.position.clone().normalize();
+    skyUniforms.sunDir.value.copy(dir);
+    waterUniforms.uSunDir.value.copy(dir);
+    waterUniforms.uSunColor.value.copy(sunLight.color);
+  }
+
+  // ==================== GRAPHICS QUALITY ====================
+  function setQuality(q) {
+    document.querySelectorAll('#quality-group .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.quality === q));
+    if (q === 'high') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+    } else if (q === 'medium') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+    } else {
+      renderer.setPixelRatio(1);
+      sunLight.castShadow = false;
+    }
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+  }
+
+  // ==================== AMBIENT RIVER AUDIO (Web Audio API) ====================
+  let audioCtx = null;
+  let audioGain = null;
+  let soundEnabled = false;
+  function initAudio() {
+    if (audioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    const bufSize = audioCtx.sampleRate * 2;
+    const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (last + 0.025 * white) / 1.025;
+      last = data[i];
+      data[i] *= 2.4;
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 390;
+
+    audioGain = audioCtx.createGain();
+    audioGain.gain.value = 0;
+    noise.connect(filter);
+    filter.connect(audioGain);
+    audioGain.connect(audioCtx.destination);
+    noise.start();
+  }
+  function startAmbientAudioOnGesture() {
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  document.getElementById('btn-sound').addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    initAudio();
+    startAmbientAudioOnGesture();
+    if (audioGain) audioGain.gain.setTargetAtTime(soundEnabled ? 0.14 : 0, audioCtx.currentTime, 0.25);
+    document.getElementById('btn-sound').classList.toggle('active', soundEnabled);
+    document.getElementById('sound-icon').innerHTML = soundEnabled
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+  });
+
+  // ==================== UI BUTTON BINDINGS ====================
+  function toggleMenu() {
+    document.getElementById('menu-modal').classList.toggle('open');
+  }
+  document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => setCameraMode(b.dataset.cam)));
+  document.getElementById('btn-hotspots').addEventListener('click', e => {
+    showHotspots = !showHotspots;
+    e.currentTarget.classList.toggle('active', showHotspots);
+    hotspotsLayer.style.display = showHotspots ? 'block' : 'none';
+  });
+  document.getElementById('btn-history').addEventListener('click', () => document.getElementById('history-modal').classList.add('open'));
+  document.getElementById('close-history').addEventListener('click', () => document.getElementById('history-modal').classList.remove('open'));
+  document.getElementById('btn-menu').addEventListener('click', toggleMenu);
+  document.getElementById('close-menu').addEventListener('click', toggleMenu);
+  document.getElementById('btn-resume').addEventListener('click', toggleMenu);
+  document.getElementById('btn-reset-cam').addEventListener('click', () => { setCameraMode('overview'); toggleMenu(); });
+
+  document.getElementById('btn-time').addEventListener('click', () => {
+    const order = ['noon', 'sunset', 'morning'];
+    const next = order[(order.indexOf(activeTimeMode) + 1) % order.length];
+    setTimeOfDay(next);
+  });
+
+  document.querySelectorAll('#quality-group .seg-btn').forEach(b => b.addEventListener('click', () => setQuality(b.dataset.quality)));
+  document.querySelectorAll('#speed-group .seg-btn').forEach(b => b.addEventListener('click', () => {
+    caravanSpeedMult = parseFloat(b.dataset.speed);
+    document.querySelectorAll('#speed-group .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+  }));
+  document.querySelectorAll('#time-group .seg-btn').forEach(b => b.addEventListener('click', () => setTimeOfDay(b.dataset.time)));
+  document.querySelectorAll('#mobile-group .seg-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#mobile-group .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    updateMobileVisibility(b.dataset.mobile);
+  }));
+
+  // Click backdrop to close modals
+  document.querySelectorAll('.modal-backdrop').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  });
+
+  // Resize handling
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ==================== MAIN ANIMATION LOOP ====================
+  const clock = new THREE.Clock();
+  const projVec = new THREE.Vector3();
+  let minimapFrame = 0;
+
+  function updateCaravan(dt, elapsed) {
+    caravanEntities.forEach(e => {
+      e.x += e.dir * e.speed * caravanSpeedMult * dt;
+      if (e.x > 46) e.x = -46;
+      if (e.x < -46) e.x = 46;
+
+      const deckY = getBridgeDeckY(e.x) + 0.25;
+      const slopeNext = getBridgeDeckY(e.x + e.dir * 0.5) + 0.25;
+      const slopeAngle = Math.atan2(slopeNext - deckY, 0.5);
+      e.mesh.position.set(e.x, deckY, e.z);
+      e.mesh.rotation.z = e.type === 'person' ? 0 : slopeAngle * 0.85;
+
+      // Walking gait animation
+      if (caravanSpeedMult > 0) {
+        const freq = e.type === 'horse' ? 9.0 : (e.type === 'camel' ? 5.2 : 6.8);
+        const swing = Math.sin(elapsed * freq * Math.max(0.5, caravanSpeedMult) + e.phase) * 0.34;
+        const legs = e.mesh.userData.legs || [];
+        legs.forEach((leg, li) => {
+          const sign = (li % 2 === 0) ? 1 : -1;
+          leg.rotation.z = swing * sign;
+        });
+        const arms = e.mesh.userData.arms || [];
+        arms.forEach((arm, ai) => {
+          arm.rotation.z = -swing * (ai === 0 ? 1 : -1) * 0.7;
+        });
+        // Subtle body bob
+        e.mesh.position.y += Math.abs(Math.sin(elapsed * freq + e.phase)) * 0.055;
+      }
+    });
+  }
+
+  function updatePlayerMovement(dt, elapsed) {
+    let moveF = 0, moveR = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) moveF += 1;
+    if (keys['KeyS'] || keys['ArrowDown']) moveF -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveR += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveR -= 1;
+    moveF -= joyInput.y;
+    moveR += joyInput.x;
+
+    const hasInput = Math.abs(moveF) > 0.02 || Math.abs(moveR) > 0.02;
+
+    if (cameraMode === 'first' || cameraMode === 'third') {
+      const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      const move = new THREE.Vector3()
+        .addScaledVector(forward, moveF)
+        .addScaledVector(right, moveR);
+      if (move.lengthSq() > 0.001) {
+        move.normalize().multiplyScalar(player.walkSpeed * dt);
+        player.pos.add(move);
+      }
+      // Keep player safely on bridge or bank roads
+      player.pos.x = Math.max(-52, Math.min(52, player.pos.x));
+      if (Math.abs(player.pos.x) < 34) {
+        player.pos.z = Math.max(-3.6, Math.min(3.6, player.pos.z));
+        player.pos.y = getBridgeDeckY(player.pos.x) + 0.25;
+      } else {
+        player.pos.z = Math.max(-28, Math.min(28, player.pos.z));
+        player.pos.y = Math.max(getBridgeDeckY(player.pos.x) + 0.25, getTerrainY(player.pos.x, player.pos.z));
+      }
+
+      if (cameraMode === 'first') {
+        camera.position.set(player.pos.x, player.pos.y + 1.68 + (hasInput ? Math.sin(elapsed * 10) * 0.04 : 0), player.pos.z);
+        const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+      } else {
+        // Third person follows avatar
+        playerAvatar.position.copy(player.pos);
+        playerAvatar.rotation.y = player.yaw + Math.PI / 2;
+        const legs = playerAvatar.userData.legs || [];
+        legs.forEach((l, i) => l.rotation.z = hasInput ? Math.sin(elapsed * 9) * (i === 0 ? 0.35 : -0.35) : 0);
+
+        const camDist = 6.8;
+        const cx = player.pos.x + Math.sin(player.yaw) * camDist;
+        const cz = player.pos.z + Math.cos(player.yaw) * camDist;
+        const cy = player.pos.y + 3.2 - player.pitch * 3.0;
+        camera.position.lerp(new THREE.Vector3(cx, Math.max(player.pos.y + 1.1, cy), cz), 0.14);
+        camera.lookAt(player.pos.x, player.pos.y + 1.5, player.pos.z);
+      }
+
+      // Show E interact prompt if close to a bridge part
+      let near = null, nd = 8.5;
+      STRUCTURE_PARTS.forEach(p => {
+        const d = player.pos.distanceTo(p.pinPos);
+        if (d < nd) { nd = d; near = p; }
+      });
+      const promptEl = document.getElementById('interact-prompt');
+      if (near && !document.getElementById('part-panel').classList.contains('open')) {
+        promptEl.textContent = `[E] — ${near.name} haqida ma’lumot`;
+        promptEl.classList.add('visible');
+      } else {
+        promptEl.classList.remove('visible');
+      }
+    } else {
+      // Orbit pan with WASD in overview / river mode
+      if (hasInput) {
+        const forward = new THREE.Vector3(-Math.sin(orbitState.theta), 0, -Math.cos(orbitState.theta));
+        const right = new THREE.Vector3(Math.cos(orbitState.theta), 0, -Math.sin(orbitState.theta));
+        orbitState.desiredTarget.addScaledVector(forward, moveF * 18 * dt);
+        orbitState.desiredTarget.addScaledVector(right, moveR * 18 * dt);
+        orbitState.desiredTarget.x = Math.max(-62, Math.min(62, orbitState.desiredTarget.x));
+        orbitState.desiredTarget.z = Math.max(-38, Math.min(38, orbitState.desiredTarget.z));
+      }
+      orbitState.theta += (orbitState.desiredTheta - orbitState.theta) * 0.1;
+      orbitState.phi += (orbitState.desiredPhi - orbitState.phi) * 0.1;
+      orbitState.radius += (orbitState.desiredRadius - orbitState.radius) * 0.1;
+      orbitState.target.lerp(orbitState.desiredTarget, 0.1);
+
+      const x = orbitState.target.x + orbitState.radius * Math.sin(orbitState.phi) * Math.sin(orbitState.theta);
+      const y = orbitState.target.y + orbitState.radius * Math.cos(orbitState.phi);
+      const z = orbitState.target.z + orbitState.radius * Math.sin(orbitState.phi) * Math.cos(orbitState.theta);
+      camera.position.set(x, Math.max(1.3, y), z);
+      camera.lookAt(orbitState.target);
+      document.getElementById('interact-prompt').classList.remove('visible');
+    }
+  }
+
+  function updateHotspots() {
+    if (!showHotspots) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    hotspotEls.forEach(({ part, el }) => {
+      projVec.copy(part.pinPos).project(camera);
+      const inFront = projVec.z < 1 && projVec.z > -1;
+      const sx = (projVec.x * 0.5 + 0.5) * w;
+      const sy = (-projVec.y * 0.5 + 0.5) * h;
+      const onScreen = inFront && sx > 20 && sx < w - 20 && sy > 58 && sy < h - 75;
+      if (onScreen) {
+        el.style.display = 'flex';
+        el.style.left = `${sx}px`;
+        el.style.top = `${sy}px`;
+      } else {
+        el.style.display = 'none';
+      }
+    });
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, clock.getDelta());
+    const elapsed = clock.elapsedTime;
+
+    waterUniforms.uTime.value = elapsed;
+
+    // Gentle lantern flicker at sunset
+    if (activeTimeMode === 'sunset') {
+      lanterns.forEach((l, idx) => {
+        l.light.intensity = 1.65 + Math.sin(elapsed * 7 + idx * 1.9) * 0.25;
+      });
+    }
+
+    updateCaravan(dt, elapsed);
+    updatePlayerMovement(dt, elapsed);
+    updateHotspots();
+
+    if (++minimapFrame % 3 === 0) drawMinimap();
+
+    renderer.render(scene, camera);
+  }
+
+  // Finish loading screen cleanly
+  setCameraMode('overview');
+  updateProgress(100);
+  setTimeout(() => {
+    document.getElementById('loading-screen').classList.add('hidden');
+  }, 450);
+
+  animate();
+})();
+</script>
+</body>
+</html>
